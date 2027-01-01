@@ -126,6 +126,8 @@ export class Match {
   penKeep = 0
   penEnd = false
   time = 0
+  // The title reel can stage a repeatable move without changing live match randomness.
+  random = () => Math.random()
   constructor(
     public teams: number[],
     public duration: number,
@@ -337,7 +339,7 @@ export class Match {
     // Error rotates the actual ball path, never the point the runner intends to meet.
     const angle = Math.atan2(plan.x - p.x, plan.z - p.z)
     const error =
-      (2 * Math.random() - 1) *
+      (2 * this.random() - 1) *
       (0.004 + (100 - p.skills.passing) * 0.00114 + 0.027 * (1 - p.energy)) *
       (lob ? 1.2 : 1) *
       (special ? 1.84 - p.skills.fantasy * 0.011 : 1)
@@ -357,7 +359,7 @@ export class Match {
       this.cpu(p.side) &&
       H - dir * plan.x < 17 &&
       Math.abs(plan.z) < 14 &&
-      Math.random() < target.skills.fantasy / (lob ? 96 : 185)
+      this.random() < target.skills.fantasy / (lob ? 96 : 185)
     )
       this.firstTime = 0
     this.assign(target, 0.5, p)
@@ -398,7 +400,7 @@ export class Match {
     const move =
       incoming && this.last === p
         ? 'Volley'
-        : technique(height, cutback, across, p.skills.fantasy, Math.random(), fantasy, overhead)
+        : technique(height, cutback, across, p.skills.fantasy, this.random(), fantasy, overhead)
     const bicycle = move === 'Bicycle kick'
     const difficulty = bicycle
       ? 1.32
@@ -408,7 +410,7 @@ export class Match {
           ? 1.12
           : 1
     const error =
-      (Math.random() - 0.5) *
+      (this.random() - 0.5) *
       (cpu ? Math.max(2.3, 4 - this.level) : 2.3) *
       Math.max(0.7, d / 16) *
       (1 + (80 - p.skills.aim) * 0.018 + 0.52 * (1 - p.energy)) *
@@ -576,7 +578,7 @@ export class Match {
         (this.held > 2.65 && goalDist > 22) ||
         goalDist < 2
       ) {
-        this.pass(p, 0, 0, goalDist < 32 && Math.random() < p.skills.fantasy / 260)
+        this.pass(p, 0, 0, goalDist < 32 && this.random() < p.skills.fantasy / 260)
         return
       }
       x = dir * (H - 1)
@@ -1003,7 +1005,7 @@ export class Match {
   }
   choose(dir: number) {
     if (this.phase !== 'penalty') return
-    const other = Math.floor(Math.random() * 3) - 1
+    const other = Math.floor(this.random() * 3) - 1
     this.penAim = this.penSide ? other : dir
     this.penKeep = this.penSide ? dir : other
     this.phase = 'penaltyFlight'

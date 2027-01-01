@@ -406,9 +406,9 @@ export class CelebrationView {
     ctx.textBaseline = 'middle'
     ctx.textAlign = 'center'
     ctx.fillText(club.name.toUpperCase(), 320, 45, 570)
-    ctx.fillStyle = '#c0ff32'
+    ctx.fillStyle = '#ffda46'
     ctx.fillRect(634, 0, 390, 84)
-    ctx.fillStyle = '#081526'
+    ctx.fillStyle = '#004658'
     ctx.fillText(trophy ? 'CHAMPIONS' : c.kind === 'shootout' ? 'VICTORY' : 'GOAL!', 828, 45, 355)
     this.backdrop.led.needsUpdate = true
   }

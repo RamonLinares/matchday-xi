@@ -32,6 +32,8 @@ import { Controllers, keyboardAction, keyboardMotion, type Pad } from './control
 import { padMenu } from './pad-menu'
 import { Broadcast } from './audio'
 import { View, cameras } from './view'
+import { idleSeconds } from './highlights'
+import { Showcase } from './showcase'
 
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!
 const app = $('#app'),
@@ -57,6 +59,12 @@ function save(key: string, value: unknown) {
 const defaults = { muted: false, crowd: 83, effects: 90, music: 45, camera: 0, duration: 120, level: 1 }
 const prefs = { ...defaults, ...read('options', defaults) }
 const audio = new Broadcast(prefs)
+const showcase = new Showcase(audio)
+let idleTime = 0
+let autoShow = true
+let wakeOnMove = false
+let pointerWake: { x: number; y: number; time: number } | undefined
+let waitForPadRelease = false
 let lastMusic = prefs.music || defaults.music
 let screen = 'home',
   mode: Mode = 'Friendly',
@@ -171,6 +179,7 @@ function page(id: string, html: string) {
   app.scrollTop = 0
 }
 function home() {
+  idleTime = 0
   paused = false
   match = undefined
   comp = undefined
@@ -189,6 +198,7 @@ function home() {
   </main>
   <footer><div class="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><b class="pad-hint"></b>${tips}</div>
     <div class="soundtrack">
+      <button class="preview highlights" data-act="highlights" title="Watch highlights (H)">${icon('play')} Highlights</button>
       <button class="preview" data-act="music"></button>
       <button class="preview" data-act="preview"></button>
     </div></footer>`,
@@ -603,6 +613,7 @@ function draw(dt: number) {
   const state = m.phase + m.label + (replay?.index ?? -1) + hint
   if (state !== lastPhase) {
     lastPhase = state
+    if (m.phase === 'goal' && replay && !replay.active) showcase.remember(m)
     $('.broadcast').hidden = !m.label || m.phase === 'playing'
     $('.broadcast').classList.toggle('p2-turn', m.phase === 'penalty' && m.penSlot === 1)
     $('.broadcast').innerHTML = `<strong>${m.label}</strong><small>${hint}</small>`
@@ -902,6 +913,9 @@ function act(a: string) {
   const [cmd, arg] = a.split('-')
   if (mode === 'Manager' && managerAction(cmd, arg)) return
   switch (cmd) {
+    case 'highlights':
+      startShow()
+      break
     case 'home':
       home()
       break
@@ -1067,7 +1081,55 @@ function act(a: string) {
       break
   }
 }
+function startShow(automatic = false) {
+  if (screen !== 'home' || dialog.open || showcase.active) return
+  idleTime = 0
+  wakeOnMove = automatic
+  if (preview) {
+    preview = false
+    audio.start('menu')
+    updatePreview()
+  }
+  try {
+    view ??= new View($('#pitch') as HTMLCanvasElement)
+    showcase.start(view)
+  } catch (error) {
+    // The title and settings remain usable even when WebGL is unavailable.
+    console.warn('Highlights unavailable', error)
+    showcase.stop()
+    autoShow = false
+    $('.highlights').hidden = true
+  }
+}
+function activity() {
+  idleTime = 0
+  if (!showcase.active) return false
+  showcase.stop()
+  return true
+}
+window.addEventListener('pointermove', (e) => {
+  // Allow the pointer to move out of the picture during intentional playback.
+  if (screen !== 'home' || (!e.movementX && !e.movementY)) return
+  if (!showcase.active) idleTime = 0
+  else if (wakeOnMove && activity()) pointerWake = { x: e.clientX, y: e.clientY, time: e.timeStamp }
+})
+window.addEventListener('pointerdown', () => {
+  // Keep the overlay as the tap target through the synthesized mobile click.
+  idleTime = 0
+})
+window.addEventListener('wheel', activity, { passive: true })
 document.addEventListener('click', (e) => {
+  // A mouse click can arrive just after its movement dismissed the idle reel.
+  const wake = pointerWake
+  pointerWake = undefined
+  if (
+    wake &&
+    e.detail &&
+    e.timeStamp - wake.time < 250 &&
+    Math.hypot(wake.x - e.clientX, wake.y - e.clientY) < 6
+  )
+    return
+  if (activity()) return
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
   if (b) act(b.dataset.act!)
   if (!paused) audio.unlock()
@@ -1102,6 +1164,10 @@ document.addEventListener('input', (e) => {
 })
 window.addEventListener('keydown', (e) => {
   const k = e.code
+  if (activity() || (screen === 'home' && e.repeat && (k === 'Enter' || k === 'Space'))) {
+    if (!e.ctrlKey && !e.altKey && !e.metaKey) e.preventDefault()
+    return
+  }
   if (dialog.open) return
   if (e.ctrlKey || e.altKey || e.metaKey || e.target instanceof HTMLSelectElement) return
   if (
@@ -1159,6 +1225,10 @@ window.addEventListener('keydown', (e) => {
     if (binding) inputs[binding.side].actions.add(binding.action)
     return
   }
+  if (screen === 'home' && k === 'KeyH' && !e.repeat) {
+    startShow()
+    return
+  }
   if (screen === 'home' && ['ArrowUp', 'ArrowDown'].includes(k)) {
     e.preventDefault()
     select(highlight + (k === 'ArrowUp' ? -1 : 1))
@@ -1177,10 +1247,12 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('resize', () => view?.resize())
 window.addEventListener('blur', () => {
+  activity()
   clear()
   pause()
 })
 document.addEventListener('visibilitychange', () => {
+  activity()
   if (document.hidden) {
     clear()
     pause()
@@ -1238,6 +1310,12 @@ function refreshDevices() {
   if (panel === 'controls') $('.device-status').textContent = deviceSummary()
 }
 function padCommand(pad: Pad, side: number) {
+  if (!dialog.open && screen === 'home' && pad.pressed(8)) {
+    waitForPadRelease = true
+    audio.unlock()
+    startShow()
+    return true
+  }
   if (dialog.open || screen !== 'match') {
     if (!pad.direction && ![0, 1, 2, 3, 4, 5, 9].some((i) => pad.pressed(i))) return false
     document.body.classList.add('pad-nav')
@@ -1290,6 +1368,11 @@ function pollControllers() {
     refreshDevices()
   }
   if (!document.hasFocus()) return
+  if (screen === 'home') {
+    if (!pads.active) waitForPadRelease = false
+    else if (!waitForPadRelease && activity()) waitForPadRelease = true
+    if (waitForPadRelease) return
+  }
   for (let side = 0; side < (local() ? 2 : 1); side++) {
     const pad = pads.forSide(side, local())
     if (pad && padCommand(pad, side)) break
@@ -1301,6 +1384,22 @@ let accum = 0,
   then = performance.now()
 function step(seconds: number) {
   pollControllers()
+  if (screen === 'home') {
+    if (showcase.active) showcase.draw(view!, seconds)
+    else if (
+      !dialog.open &&
+      !pads.active &&
+      !preview &&
+      !document.hidden &&
+      document.hasFocus() &&
+      !showcase.reduced.matches &&
+      autoShow
+    ) {
+      idleTime += seconds
+      if (idleTime >= idleSeconds) startShow(true)
+    } else idleTime = 0
+    return
+  }
   if (screen !== 'match' || !match || paused) return
   for (let side = 0; side < match.controlled.length; side++) {
     const input = inputs[side],
@@ -1334,6 +1433,7 @@ function state() {
   const m = match
   return {
     screen,
+    showcase: showcase.state,
     mode,
     paused,
     local: local(),

@@ -1,0 +1,78 @@
+{
+  "sound": {
+    "title": {
+      "seconds": 52,
+      "description": "Original instrumental football theme, 120 BPM. Syncopated guitar, bass and drums with handclaps, strings, synth chords and brass. Short edge fades preserve the full loop length.",
+      "output": "public/audio/title.mp3",
+      "loop": true
+    },
+    "stadium": {
+      "seconds": 24,
+      "description": "Authentic stereo field recording from the sideline of an English football stadium, during normal play. Continuous distant wall of thirty thousand fans, warm low beating roar and broad murmuring, scattered little waves of clapping and distant wordless shouts. Spacious open stadium acoustics, realistic live sports broadcast ambience stem. Already present at the start, fairly steady moderate energy with subtle movement, same bed at end for seamless looping. No identifiable words, commentary, whistles, foreground voices, horns, football impacts or music.",
+      "output": "public/audio/stadium.mp3",
+      "loop": true
+    },
+    "strike": {
+      "seconds": 1.5,
+      "description": "Single isolated powerful soccer kick sound effect. Close pitch-side microphone, the sharp leathery crack and satisfyingly deep hollow pneumatic THUMP of one football boot hitting a fully inflated leather soccer ball hard, right at the start, then a short airy outdoor decay to silence. One impact only. Pristine dry foley, no other background sounds, no music.",
+      "output": "public/audio/strike.mp3",
+      "loop": false
+    },
+    "whistle": {
+      "seconds": 2,
+      "description": "Professional soccer referee blows one strong sustained pea-less sports whistle outdoors. Starts immediately, unmistakable bright piercing airy multi-tone referee whistle blast lasting about 0.75 seconds, then a natural short stadium echo decaying into quiet. Clear field microphone, isolated sound effect with no people, no crowd or music.",
+      "output": "public/audio/whistle.mp3",
+      "loop": false
+    },
+    "goal": {
+      "seconds": 9,
+      "description": "Authentic sports broadcast stereo stadium crowd reaction to a winning soccer goal. From a distant pitch microphone: thirty thousand supporters erupt almost instantly together into a huge ecstatic wordless ROAAAR with rising pitch, a majestic wash of cheering, then layered applause and distant celebratory yells washing around the arena, easing down toward the end. Wide dynamic range, natural stadium reverberation. No announcer, no music, no horns, no foreground voices.",
+      "output": "public/audio/goal.mp3",
+      "loop": false
+    },
+    "touch": {
+      "seconds": 2.5,
+      "description": "Isolated sports foley in near silence. A soccer player passes a regulation soccer ball with the inside of a boot, short rubbery hollow thwock on contact, a gap then the softer low thup of the ball being stopped by a cleat on grass. Two distinct dry soft impacts, close detailed microphone, no crowd, speech, music or whistle.",
+      "output": "public/audio/touch.mp3",
+      "loop": false
+    },
+    "miss": {
+      "seconds": 4.8,
+      "description": "Live pitch-side sports field recording of a large football crowd watching a near miss. A synchronized sharp rise of thousands going ooohhh then a descending disappointed groan, quickly dying down into stadium rumble and scattered claps. Spacious distant crowd only, no close voices, commentary, whistle or music.",
+      "output": "public/audio/miss.mp3",
+      "loop": false
+    },
+    "terrace": {
+      "seconds": 28,
+      "description": "A seamless stereo crowd ambience loop at the far end of a packed open-air soccer stadium. Consistent diffuse deep rolling crowd noise like the ocean, from the blend of 50000 people murmuring excitedly under the roof, with distant scattered applause. Steady intensity, no big reaction, no sudden changes, no distinct close individual voices, no speech, no whistles, no music. Wide natural spatial field recording, continuous identical intensity and timbre at start and end.",
+      "output": "public/audio/terrace.mp3",
+      "loop": true
+    },
+    "tackle": {
+      "seconds": 1.8,
+      "description": "Close detailed isolated sound effect, soccer player skidding to a stop on a damp grass pitch in cleats. A sharp boot thud then a short crunchy swish of torn-up turf, and a slight rustle of kicked dirt settling. Instant attack and natural quick decay, clean outdoor foley. No whistle, no crowd, speech or music.",
+      "output": "public/audio/tackle.mp3",
+      "loop": false
+    },
+    "catch": {
+      "seconds": 1.2,
+      "description": "Close field foley. A powerful soccer ball caught firmly in two padded rubber goalkeeper gloves. A single loud satisfying broad hollow smack and leathery compression pop at the very start, with just a hint of fabric rustle in the short tail, near silence around it, no music, no people.",
+      "output": "public/audio/catch.mp3",
+      "loop": false
+    }
+  },
+  "cover": {
+    "provider": "OpenAI ImageGen (built-in)",
+    "output": "public/cover.png",
+    "references": [
+      "artifacts/cover-volley.png",
+      "artifacts/cover-rabona.png"
+    ],
+    "prompt": "Create a finished, premium AAA console soccer game TITLE SCREEN BACKGROUND, 16:9 widescreen, landscape, full bleed. This is a stylized 3D sports game with the specific adorable, rounded little vinyl players in the attached two gameplay frames. Use image 1 (volley) as the action and character reference, and image 2 as the supporting reference for the same player's exact face, hair, proportions, jersey and boots. Reimagine this exact footballer from a live game replay as stunning flagship game key art. No interface or title will be drawn by you.\n\nCRITICAL COMPOSITION: the whole play is on the RIGHT side of the image. Keep the LEFT 45% calm, low-contrast, deep midnight navy with soft stadium shadow and a little atmosphere, clear for the menu we will lay over it. This must be a single seamless illustration with natural light falloff across the stadium, no split, no blank panel. One dominant fully visible player on the right, his head centred at 75% of canvas width and 30% height, torso around 75% width. Hair and boots safely inside frame. Dynamic low pitch-level, slightly wide camera. Capture the joyous split second of a powerful airborne volley, arms spread in balance, one raised bright lime boot kicking one black/navy-and-white soccer ball towards camera and left. The foreshortened ball is large in the foreground at about 58% width and 64% height, just leaving the striking boot. Keep a clean silhouette, both boots, both arms, and a clear happy face. A couple of much smaller out-of-focus red and white team opponents in the same round toy style pursue in the distant background on the right edge. Clean twinkling night stadium, a sweeping curve of blazing white floodlights high behind the player, blue crowd bokeh, vibrant green grass at ground level with a white pitch line receding in perspective. A few backlit blades of turf and fine dewdrops kicked up in the action. Elegant, cinematic depth of field, beautifully art-directed lighting. Crisp focal points on our hero's face, kit and ball, bright warm highlights on golden hair, electric azure rim light, glossy eye glints, natural shadows, rich saturated royal blues and lime accents. Polished physically based 3D animation render with soft light and fine fabric and ball detailing. Lively, delightful and athletic.\n\nPRESERVE the game character. About 2.4 heads tall, huge round head, warm brown skin, chubby limbs, simple mitten-like round hands, stylized short honey-gold scalloped sculpted curls, two tiny dark oval eyes with glints, little arched brows, pink cheeks and tiny curved black smiling mouth on a simple face. No nose, no teeth, no realistic human facial features or adult human proportions. Royal blue tonal vertical striped jersey, white trim, tiny fictional white circular bird badge, white number 11, blue shorts, white-trimmed blue socks, fluorescent yellow-lime boots. Do not copy the flat lighting or graphic quality of the input. No lettering or text anywhere except the jersey number 11, no real branding, no HUD, no buttons, no score, no panels, no watermarks, no extra balls, no duplicates of the hero."
+  },
+  "earlierCover": {
+    "provider": "OpenAI ImageGen",
+    "output": ".assets/title/previous-cover.png",
+    "prompt": "Create a single ultra-widescreen 16:9 horizontal full bleed, photorealistic sports advertising photograph, premium soccer video game cover KEY ART WITHOUT ANY TYPOGRAPHY, no interface. Epic, kinetic, art directed night stadium scene. An invented adult male professional footballer with medium brown skin, handsome determined face and dark short curly textured fade hairstyle, captured in a powerful athletic running kick in three-quarter view TOWARDS FRAME LEFT, eyes down tracking the ball. His body leans diagonally, his arms spread for dynamic balance, back leg tucked, wearing a striking saturated royal electric cobalt-blue short sleeve football strip with subtle tonal angular fabric print, narrow white collar and sleeve accents and a small original white hawk emblem over the heart, cobalt shorts with small white number 10, blue socks, vivid neon chartreuse yellow green cleats. A detailed white modern soccer ball with black and electric blue angular panels is flying just off the wet turf lower center-right, caught at impact with gorgeous droplets of water and flying turf. Low angle hero photography, larger than life, clean, tack sharp face and jersey texture with dramatic white rim lighting and realistic sweat. Composition essential: he fills the RIGHT HALF ONLY, his head near x=72%, y=18%, no cropping head, ball at x=55-61% y=80%, his boots near bottom, silhouette from head to toe occupies 90% of height. BACKGROUND: massive dark packed stadium with arching roof, rows of brilliant white stadium floodlights, painterly defocused crowd, rich midnight navy shadows and moody blue haze, soft atmospheric rain specks catching the light and a band of green grass at bottom, cinema contrast. LEFT 45 PERCENT is dark navy negative space within the stadium, very low detail and low contrast, intentionally empty for a future menu, natural deep blue shade. Strong diagonal motion from top right towards bottom center. Right side alive with light, contrasting deep shadows. Realistic award-winning sports photography. NO letters or words, no sponsors, logos, real clubs or stadium signage, no watermarks, no overlay graphics, no other players, no UI."
+  }
+}

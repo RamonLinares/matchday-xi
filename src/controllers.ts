@@ -28,6 +28,7 @@ export class Pad {
   private held = 0
   private edges = 0
   private lastDirection?: Direction
+  active = false
   private repeatAt = 0
   direction?: Direction
   constructor(device: Pick<Gamepad, 'index' | 'id'>) {
@@ -94,6 +95,11 @@ export class Pad {
     }
     this.x = x
     this.z = z
+    this.active =
+      bits !== 0 ||
+      Math.hypot(x, z) > 0.25 ||
+      buttons.some((_, i) => down(i)) ||
+      (device.mapping === 'standard' && Math.hypot(axes[2] || 0, axes[3] || 0) > 0.5)
     this.run = !!(bits & ((1 << 5) | (1 << 7)))
     this.edges = bits & ~this.held
     this.held = bits
@@ -125,6 +131,9 @@ export class Controllers {
   }
   get first() {
     return this.seats[0] ?? this.seats[1]
+  }
+  get active() {
+    return this.seats.some((pad) => pad?.active)
   }
   forSide(s: number, local: boolean) {
     return local ? this.seats[s] : s === 0 ? this.first : undefined

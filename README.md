@@ -4,6 +4,10 @@ Download [Matchday-XI.html](Matchday-XI.html) using GitHub’s **Download raw fi
 
 The original 52-second theme loops on the title screen, during team selection and in the competition menus. If the browser blocks autoplay, click **Play music** or interact with the menu. Use **Stop music** to switch it off or adjust **Music** in Settings. **Stadium sound** previews the crowd on its own. At kickoff the theme fades out as the crowd fades in.
 
+Choose **Highlights**, press **H** or use **View** on a mapped gamepad to watch the title reel. It also starts after 15 seconds on the focused, idle title screen unless reduced motion is enabled. Five staged goals show the assist, slow-motion strike and celebration. Your latest special goal from this session plays first when available. Tap, click, press a key or use a controller to return to the menu. A reload clears the personal clip.
+
+See [the making of Matchday XI](story.md) for the original prompts, video shot list and instructions for exporting old versions. The historical recordings and retired player files live in the local production kit.
+
 ## Play
 
 - **Friendly** lets you choose both clubs, play against the computer or a friend on the same screen, and replay the matchup.

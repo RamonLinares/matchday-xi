@@ -211,7 +211,7 @@ export class View {
     this.cam.aspect = innerWidth / innerHeight
     this.cam.updateProjectionMatrix()
   }
-  render(m: Match, mode: number, dt: number) {
+  render(m: Match, mode: number, dt: number, punch = 0) {
     this.frame++
     const replay = m.replay?.active ? m.replay : undefined
     if (!replay && m.celebration && m.time >= m.celebration.start) {
@@ -256,6 +256,7 @@ export class View {
       portrait = a < 1
     const scale = portrait ? 1.12 : 1
     if (replay) {
+      this.cam.fov *= 1 - 0.085 * punch
       this.cam.updateProjectionMatrix()
       this.gl.render(this.scene, this.cam)
       return

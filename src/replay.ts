@@ -253,6 +253,24 @@ export class Replay {
   get active() {
     return this.index >= 0
   }
+  // Live matches reuse the recorder's frames after kickoff. Keep only the
+  // visible part of one goal, with a separate playback cursor for the title.
+  snapshot() {
+    const start = Math.min(...this.cuts.map((cut) => cut.from))
+    const frames = this.frames.filter((f) => f.time >= start - 1 / 120).map((f) => new Frame().blend(f, f, 0))
+    return new Replay(
+      frames,
+      this.side,
+      this.scorer,
+      {
+        time: this.contact,
+        index: this.scorer,
+        move: this.move,
+        shot: true,
+      },
+      this.pass,
+    )
+  }
   get cut() {
     return this.cuts[this.index]
   }

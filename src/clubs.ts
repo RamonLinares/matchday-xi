@@ -80,6 +80,7 @@ export type TableRow = {
 }
 export type Competition = {
   mode: 'League' | 'Cup'
+  coop?: boolean
   user: number
   rounds: Fixture[][]
   round: number

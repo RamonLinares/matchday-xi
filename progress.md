@@ -48,3 +48,13 @@ Added local head-to-head Friendly matches for two controllers, a gamepad and a k
 Added controller menu navigation, raw Stadia fallback mappings, analog movement, side swapping and automatic pause on disconnection. Solo Friendly, League and Cup keep computer opponents. The controller checks use simulated Gamepad API input. Physical devices still need a hands-on check.
 
 All 27 tests passed in the full suite. The standalone match check reported no errors. Rebuilding the staged game and Player Studio with the installed dependencies reproduced both offline HTML files byte for byte.
+
+## Same-team co-op
+
+Friendly, League and Cup now support two people against the computer. Choose 2P Co-op before kickoff or on an existing competition's standings or fixtures screen. Each save remembers its setting and keeps completed fixtures when switching between solo and co-op. Two-player head-to-head matches remain available under Friendly as 2P Versus.
+
+Both players attack right and keep separate markers, movement, stamina and Fantasy actions. Neutral passes and lobs target the partner. When aiming at another teammate the passer follows the new receiver. Player switching excludes the other person's footballer. In Cup shootouts, partners alternate the shot and the dive with colour-coded prompts.
+
+Verified a seven-match simulated co-op league with possession by both partners in all seven fixtures. Tested an offline Stadia cross into a keyboard bicycle kick, a League save from before co-op, a shared Cup win, and alternating gamepad and keyboard penalty controls. Gamepads were simulated in Chrome.
+
+The full suite passed all 32 tests and the standalone build check reported zero errors.

@@ -24,6 +24,7 @@ export const formations = [
 ]
 export type Action = 'pass' | 'lob' | 'shoot' | 'switch' | 'tackle' | 'fantasy'
 export type Input = { x: number; z: number; run: boolean; actions: Set<Action> }
+export type PlayStyle = 'solo' | 'versus' | 'coop'
 const idle: Input = { x: 0, z: 0, run: false, actions: new Set() }
 export type Sound = 'whistle' | 'end' | 'strike' | 'touch' | 'pass' | 'tackle' | 'catch' | 'goal' | 'miss'
 export class Player {
@@ -116,6 +117,7 @@ export class Match {
   pens = [0, 0]
   taken = [0, 0]
   penSide = 0
+  penSlot = 0
   penAim = 0
   penKeep = 0
   penEnd = false
@@ -126,16 +128,34 @@ export class Match {
     public cup: boolean,
     public level: number,
     public sound: (s: Sound, x?: number) => void,
-    public readonly local = false,
+    public readonly style: PlayStyle = 'solo',
   ) {
     this.sides = teams.map((id, s) => formations.map((_, i) => new Player(s, i, id)))
     this.all = this.sides.flat()
-    this.controlled = local ? [this.all[10], this.all[21]] : [this.all[10]]
+    this.controlled = [this.all[10]]
     this.last = this.selected
     this.kickoff(0)
   }
+  get local() {
+    return this.style !== 'solo'
+  }
+  get coop() {
+    return this.style === 'coop'
+  }
   private cpu(side: number) {
-    return side === 1 && !this.local
+    return side === 1 && this.style !== 'versus'
+  }
+  // Slots belong to people. On the same team, neither can take the other's
+  // player. Follow a pass to an unmarked teammate with the passer's slot.
+  private assign(p: Player, lock: number, passer?: Player) {
+    if (this.cpu(p.side)) return
+    let slot = this.controlled.indexOf(p)
+    if (slot < 0 && passer) slot = this.controlled.indexOf(passer)
+    if (slot < 0) {
+      slot = this.coop ? Number(dist(p, this.controlled[1]) < dist(p, this.selected)) : p.side
+    }
+    this.controlled[slot] = p
+    this.switchLocks[slot] = lock
   }
   get clock() {
     const t = Math.min(5400, Math.floor((this.elapsed * 5400) / this.duration))
@@ -170,7 +190,11 @@ export class Match {
     this.label = 'Kick off'
     this.sub = clubs[this.teams[s]].name
     this.switchLocks.fill(0)
-    for (let s = 0; s < this.controlled.length; s++) this.controlled[s] = this.sides[s][10]
+    this.selected = this.sides[0][10]
+    if (this.coop) {
+      this.controlled[1] = this.sides[0][6]
+      if (s === 0) Object.assign(this.controlled[1], { x: -5, z: -6 })
+    } else if (this.local) this.controlled[1] = this.sides[1][10]
     this.give(this.sides[s][10])
     this.protected = 1.1
     this.ball.x = this.ball.z = 0
@@ -191,10 +215,7 @@ export class Match {
       p.vx = p.vz = p.kick = 0
       this.carry(p)
     }
-    if (!this.cpu(p.side)) {
-      this.controlled[p.side] = p
-      this.switchLocks[p.side] = 0.32
-    }
+    this.assign(p, 0.32)
   }
   private carry(p: Player) {
     this.ball.x = p.x + Math.sin(p.angle) * 0.42
@@ -207,11 +228,11 @@ export class Match {
     this.firstTime = null
     this.fantasyQueued = false
   }
-  nearest(s: number, point: Point, except?: Player) {
+  nearest(s: number, point: Point, except?: Player, partner?: Player) {
     let best = this.sides[s][1],
       d = Infinity
     for (const p of this.sides[s]) {
-      if (p === except || !p.i) continue
+      if (p === except || p === partner || !p.i) continue
       const value = dist(p, point) + p.stun * 12
       if (value < d) {
         best = p
@@ -257,16 +278,26 @@ export class Match {
     const dir = sign(p.side),
       aim = Math.hypot(x, z),
       enemy = this.sides[1 - p.side]
+    const partner =
+      this.coop && p.side === 0 && this.phase === 'playing'
+        ? this.controlled.find((q) => q !== p && q.i)
+        : undefined
     let best = -Infinity,
       target = this.sides[p.side][6]
     for (const t of this.sides[p.side]) {
       if (t === p || !t.i) continue
       const point = leadPass(p, t, lob, H, W)
       if (!p.i && dir * (point.x - p.x) < 1.5) continue
+      if (t === partner && aim <= 0.2 && p.i) {
+        target = t
+        best = Infinity
+        break
+      }
       const d = Math.max(1, dist(p, t)),
         dx = t.x - p.x,
         dz = t.z - p.z
       let value = aim > 0.2 ? ((x * dx + z * dz) / (d * aim)) * 30 : dir * dx * 0.73 - Math.abs(dz) * 0.17
+      if (t === partner && value > 24) value += 6
       value -= Math.abs(d - (lob ? 19 : 14)) * 0.48 + Math.max(0, d - 28) * 1.3 + 12 * t.stun
       const laneX = point.x - p.x,
         laneZ = point.z - p.z
@@ -320,10 +351,7 @@ export class Match {
       Math.random() < target.skills.fantasy / (lob ? 96 : 185)
     )
       this.firstTime = 0
-    if (!this.cpu(p.side)) {
-      this.controlled[p.side] = target
-      this.switchLocks[p.side] = 0.5
-    }
+    this.assign(target, 0.5, p)
   }
   private backToGoal(p: Player) {
     const dx = sign(p.side) * H - p.x
@@ -772,7 +800,7 @@ export class Match {
           ? 1.35
           : q.slide > 0
             ? 2.1
-            : q === this.controlled[q.side]
+            : this.controlled.includes(q)
               ? 1
               : 0.66 + (this.cpu(q.side) ? this.level * 0.11 : 0)
       if (d < limit || dist(p, q) < (q.slide > 0 ? 1.9 : 0.64)) {
@@ -785,41 +813,53 @@ export class Match {
       }
     }
   }
-  private control(side: number, input: Input, dt: number) {
-    this.switchLocks[side] -= dt
+  private control(slot: number, input: Input, dt: number) {
+    this.switchLocks[slot] -= dt
     const { x, z, actions } = input,
-      b = this.ball
-    if (this.owner?.side === side) {
+      b = this.ball,
+      current = this.controlled[slot],
+      side = current.side,
+      partner = this.coop ? this.controlled[1 - slot] : undefined
+    if (this.owner === current) {
       const p = this.owner
       if (actions.has('fantasy')) this.fantasy(p, x, z)
       else if (p.i && actions.has('shoot')) this.shoot(p, z)
       else if (actions.has('pass') || actions.has('lob')) this.pass(p, x, z, actions.has('lob'))
     } else {
-      const closest = this.nearest(side, b)
-      const awaiting = this.receiver === this.controlled[side] && !!this.meeting
-      if (actions.has('switch') || actions.has('pass')) {
+      const closest = this.nearest(side, b, partner)
+      const awaiting = this.receiver === current && !!this.meeting
+      const supporting =
+        partner &&
+        (this.owner === partner || this.receiver === partner || (this.shot && this.last === partner))
+      if (partner && !current.i) {
+        this.controlled[slot] = closest
+        return
+      }
+      if (actions.has('switch') || (actions.has('pass') && !supporting && !(this.coop && awaiting))) {
         if (awaiting) this.clearPass()
-        this.controlled[side] = this.nearest(side, b, this.controlled[side])
-        this.switchLocks[side] = 1.6
+        this.controlled[slot] = this.nearest(side, b, current, partner)
+        this.switchLocks[slot] = 1.6
       } else if (
-        this.switchLocks[side] <= 0 &&
+        !supporting &&
+        this.switchLocks[slot] <= 0 &&
         this.receiver?.side !== side &&
-        dist(this.controlled[side], b) > dist(closest, b) + 4
+        dist(current, b) > dist(closest, b) + 4
       )
-        this.controlled[side] = closest
-      if (awaiting && this.receiver && actions.has('fantasy')) this.fantasy(this.controlled[side], x, z)
+        this.controlled[slot] = closest
+      if (supporting) return
+      const p = this.controlled[slot]
+      if (awaiting && this.receiver && actions.has('fantasy')) this.fantasy(p, x, z)
       else if (awaiting && this.receiver && actions.has('shoot')) {
         this.firstTime = z
         this.fantasyQueued = false
         if (this.meeting) this.meeting.overhead = false
       } else if (
         (actions.has('tackle') || actions.has('shoot')) &&
-        this.controlled[side].stun <= 0 &&
-        this.controlled[side].cool <= 0 &&
-        this.controlled[side].kick <= 0
+        p.stun <= 0 &&
+        p.cool <= 0 &&
+        p.kick <= 0
       ) {
-        const p = this.controlled[side],
-          d = Math.max(0.1, dist(p, b))
+        const d = Math.max(0.1, dist(p, b))
         p.vx = ((b.x - p.x) * 10) / d
         p.vz = ((b.z - p.z) * 10) / d
         p.angle = Math.atan2(p.vx, p.vz)
@@ -884,6 +924,7 @@ export class Match {
       const closest = this.nearest(s, b),
         second = this.nearest(s, b, closest)
       for (const p of this.sides[s]) {
+        const slot = this.controlled.indexOf(p)
         if (p === this.owner && p.moveType === 'Roulette') {
           const progress = 1 - p.moveTime / 0.55
           this.move(
@@ -893,8 +934,8 @@ export class Match {
             6 + p.skills.fantasy * 0.03,
             dt,
           )
-        } else if (p === this.controlled[s] && p.i && this.receiver !== p) {
-          const { x, z, run } = s ? other : input
+        } else if (slot >= 0 && p.i && this.receiver !== p) {
+          const { x, z, run } = slot ? other : input
           const tilt = Math.min(1, Math.hypot(x, z))
           this.move(p, x, z, tilt * (run ? 9.25 : 6.85) * (p === this.owner ? 0.94 : 1), dt, run)
         } else this.ai(p, closest, second, dt)
@@ -933,10 +974,18 @@ export class Match {
     Object.assign(p, { x: H - 11.9, z: -0.73, angle: Math.PI / 2 - 0.5 })
     Object.assign(k, { x: H - 0.45, z: 0, angle: -Math.PI / 2 })
     this.last = p
-    this.selected = this.penSide ? k : p
+    // Alternate both the taker and the keeper after each pair of kicks.
+    this.penSlot = this.coop ? (this.taken[this.penSide] + this.penSide) % 2 : 0
+    const active = this.penSide ? k : p
+    if (this.coop && this.controlled[1 - this.penSlot] === active) this.controlled.reverse()
+    this.controlled[this.penSlot] = active
     this.owner = null
     Object.assign(this.ball, { x: H - 11, z: 0, h: 0.2, vx: 0, vz: 0, vy: 0 })
-    this.label = this.penSide ? 'Choose a dive' : 'Place your shot'
+    this.label = this.coop
+      ? 'P' + (this.penSlot + 1) + (this.penSide ? ' · Dive' : ' · Shoot')
+      : this.penSide
+        ? 'Choose a dive'
+        : 'Place your shot'
     this.sub = 'Penalty shootout'
   }
   choose(dir: number) {

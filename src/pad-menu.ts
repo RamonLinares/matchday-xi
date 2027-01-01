@@ -32,7 +32,7 @@ export function padMenu(pad: Pad, root: HTMLElement, screen: string, side: numbe
       return
     }
     if (pad.pressed(4) || pad.pressed(5)) {
-      const team = side === 1 && find('[data-act="cpu-next"]') ? 'cpu' : 'user'
+      const team = side === 1 && find('[data-act="players-2"][aria-pressed=true]') ? 'cpu' : 'user'
       const button = find('[data-act="' + team + '-' + (pad.pressed(4) ? 'prev' : 'next') + '"]')
       if (button) press(button)
       return
@@ -69,10 +69,13 @@ export function padMenu(pad: Pad, root: HTMLElement, screen: string, side: numbe
     }
     const changeMode = current.closest('.players') || (current === primary && dx && find('.players'))
     if (changeMode) {
-      const option = find(
-        dx ? '[data-act="players-' + (dx > 0 ? 2 : 1) + '"]' : '.players [aria-pressed=false]',
-      )
-      if (option) press(option)
+      if (!dx) {
+        show(primary)
+        return
+      }
+      const options = Array.from(changeMode.querySelectorAll('button'))
+      const i = options.findIndex((b) => b.getAttribute('aria-pressed') === 'true')
+      press(options[(i + dx + options.length) % options.length])
       return
     }
     if (dx) {

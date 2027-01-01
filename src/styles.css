@@ -2192,3 +2192,144 @@ dialog.controls {
     display: none;
   }
 }
+
+/* Shared club selection and the current controller assignments */
+.players:has([data-act='players-2']) {
+  width: min(100%, 448px);
+}
+.coop .teams .team:last-of-type .eyebrow {
+  color: var(--lime);
+}
+.coop .teams b + .team:last-of-type .eyebrow {
+  color: var(--muted);
+}
+.coop .coop-guide {
+  font-size: 15px;
+  color: #e2edfa;
+  margin: 11px 0 0;
+}
+.coop .options {
+  gap: 12px;
+}
+.coop .options .swap,
+.coop .options .connect {
+  flex: 0 1 138px;
+}
+.coop .options .option {
+  gap: 6px;
+  white-space: nowrap;
+}
+.coop .options select {
+  padding: 9px 5px;
+}
+.hub .players {
+  margin-bottom: 0;
+}
+.hub-devices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 15px;
+  color: #deebfd;
+}
+.hub-devices .swap {
+  flex: 0 1 146px;
+  height: 34px;
+}
+.hub-devices b {
+  color: var(--lime);
+  margin-right: 3px;
+}
+.hub-devices span + span b {
+  color: var(--cyan);
+}
+@media (max-height: 820px) {
+  .hub:has(.players),
+  .coop .sheet {
+    padding-block: 14px;
+  }
+  .hub:has(.players) .bar {
+    margin: 0;
+  }
+  .hub:has(.players) h2 {
+    font-size: 35px;
+  }
+  .hub:has(.players) p {
+    margin: 5px 0 10px;
+  }
+  .hub:has(.players) :is(td, th) {
+    padding-block: 5px;
+  }
+  .hub:has(.players) .fixture {
+    min-height: 50px;
+  }
+  .hub:has(.players) :is(.players, .primary),
+  .coop :is(.devices, .options, .primary) {
+    margin-top: 11px;
+  }
+  .coop .players {
+    margin: 9px auto 12px;
+  }
+  .coop .teams {
+    padding-block: 10px;
+  }
+}
+@media (max-width: 650px) {
+  .players:has([data-act='players-2']) button {
+    font-size: 14px;
+    gap: 3px;
+  }
+  .players:has([data-act='players-2']) button svg {
+    display: none;
+  }
+  .coop .options {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .coop .options .swap,
+  .coop .options .connect {
+    flex: 1 1 100%;
+    height: auto;
+    min-height: 24px;
+    padding: 4px;
+  }
+  .coop .coop-guide {
+    font-size: 13px;
+  }
+  .hub-devices {
+    font-size: 13px;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .hub-devices .swap {
+    height: 29px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 650px) and (orientation: landscape) {
+  .coop .coop-guide {
+    display: none;
+  }
+  .coop .players {
+    margin: 5px auto;
+  }
+  .coop .teams {
+    padding-block: 5px;
+  }
+  .coop .options .swap,
+  .coop .options .connect {
+    flex-basis: 130px;
+  }
+  .coop .options select {
+    min-width: 0;
+    padding: 4px;
+  }
+}
+.broadcast.p2-turn {
+  border-bottom-color: var(--cyan);
+}
+.broadcast.p2-turn strong {
+  color: var(--cyan);
+}

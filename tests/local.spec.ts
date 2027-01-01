@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { pathToFileURL } from 'node:url'
 import { Pad } from '../src/controllers'
-import type { Match } from '../src/match'
+import { Match, type Input } from '../src/match'
 
 function device(id: string, index = 0) {
   return {
@@ -219,7 +219,8 @@ for (const [mode, direction] of [
     await tap(page, direction)
     await tap(page, 0)
     expect((await snap(page)).mode).toBe(mode)
-    await expect(page.locator('.players')).toHaveCount(0)
+    await expect(page.locator('[data-act=players-2]')).toHaveCount(0)
+    await expect(page.locator('[data-act=players-1]')).toHaveAttribute('aria-pressed', 'true')
     await tap(page, 3)
     await expect(page.locator('dialog.controls')).toBeVisible()
     await tap(page, 1)
@@ -270,4 +271,250 @@ test('All four shared cameras keep both players and the ball in frame', async ({
     }
     expect(views.size).toBe(4)
   }
+})
+
+test('Co-op switching, passes and turnovers preserve two distinct teammates and a CPU opponent', () => {
+  const m = new Match([0, 1], 120, false, 1, () => {}, 'coop')
+  const still: Input = { x: 0, z: 0, run: false, actions: new Set() }
+  const change: Input = { ...still, actions: new Set(['switch']) }
+  const dt = 1 / 120
+  m.phase = 'playing'
+  const [a, b] = m.controlled
+  expect(a.side).toBe(0)
+  expect(b.side).toBe(0)
+  expect(a).not.toBe(b)
+  // The supporting player can't shoot the ball for their partner or slide into them.
+  m.tick(dt, still, { ...still, actions: new Set(['shoot']) })
+  expect(m.owner).toBe(a)
+  expect(b.slide).toBe(0)
+  m.tick(dt, { ...still, actions: new Set(['pass']) }, still)
+  expect(m.receiver).toBe(b)
+  for (let i = 0; i < 70; i++) m.tick(dt, still, still)
+  expect(m.owner).toBe(b)
+  expect(m.controlled[0]).toBe(a)
+  expect(m.controlled[1]).toBe(b)
+  // A directed pass to a third player moves only the passer's marker.
+  const third = m.sides[0][9]
+  Object.assign(third, { x: b.x - 12, z: b.z })
+  m.tick(dt, still, { ...still, x: -1, actions: new Set(['pass']) })
+  expect(m.receiver).toBe(third)
+  expect(m.controlled[0]).toBe(a)
+  expect(m.controlled[1]).toBe(third)
+  m.kickoff(1)
+  m.phase = 'playing'
+  const cpu = m.owner!
+  const startX = cpu.x
+  for (let i = 0; i < 55; i++) {
+    m.tick(dt, i % 10 === 0 ? change : still, i % 10 === 0 ? change : still)
+    expect(m.controlled[0]).not.toBe(m.controlled[1])
+    expect(m.controlled.map((p) => p.side)).toEqual([0, 0])
+  }
+  expect(cpu.x).toBeLessThan(startX - 1)
+  expect(m.owner).toBe(cpu)
+  m.give(m.sides[0][0])
+  for (let i = 0; i < 110; i++) m.tick(dt, still, still)
+  expect(m.controlled.every((p) => p.i !== 0)).toBe(true)
+  expect(m.controlled[0]).not.toBe(m.controlled[1])
+})
+const action = (page: Page, id: string) => page.locator('[data-act="' + id + '"]').click({ timeout: 5000 })
+const picture = (page: Page, name: string) =>
+  page.screenshot({ path: 'artifacts/coop-' + name + '.png', animations: 'disabled' })
+test('Offline Friendly co-op supports a controller cross and a keyboard bicycle kick by P2', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await open(page, true)
+  await attach(page, 0, 'Stadia Controller')
+  await tap(page, 0)
+  await tap(page, 15)
+  await tap(page, 15)
+  expect((await snap(page)).style).toBe('coop')
+  await picture(page, 'friendly')
+  await tap(page, 9)
+  await step(page, 1430)
+  const start = await snap(page)
+  expect(start.devices).toEqual(['Stadia 1', 'Keyboard'])
+  expect(start.controlled.map((p: any) => p.side)).toEqual([0, 0])
+  await page.keyboard.down('w')
+  await page.evaluate(() => {
+    ;(window as any).pads[0].axes[1] = 1
+  })
+  await step(page, 500)
+  await page.keyboard.up('w')
+  const running = await snap(page)
+  expect(running.controlled[0].z).toBeGreaterThan(start.controlled[0].z + 1)
+  expect(running.controlled[1].z).toBeLessThan(start.controlled[1].z - 1)
+  await expect(page.locator('.tag')).toHaveCount(2)
+  await expect(page.locator('.tag.away')).toContainText(running.controlled[1].name)
+  await picture(page, 'match')
+  await page.evaluate(() => {
+    const w = window as any
+    w.pads[0].axes[1] = 0
+    const m = w.qaMatch as Match
+    m.kickoff(0)
+    m.phase = 'playing'
+    m.all.forEach((v, i) => {
+      if (v.i) Object.assign(v, { x: -25 + i * 1.6, z: 24 })
+    })
+    Object.assign(m.sides[1][0], { x: 45.7, z: -3, stun: 4 })
+    Object.assign(m.controlled[0], { x: 37, z: 18 })
+    Object.assign(m.controlled[1], { x: 34, z: 0, vx: -2 })
+    m.give(m.controlled[0])
+    Math.random = () => 0.5
+  })
+  await tap(page, 2)
+  expect((await snap(page)).receiver).toBe(start.controlled[1].name)
+  await step(page, 150)
+  await page.keyboard.down('a')
+  await page.keyboard.press('v')
+  await step(page, 80)
+  await page.keyboard.up('a')
+  await expect(page.locator('.playcall')).toContainText('Bicycle kick')
+  await step(page, 2100)
+  const goal = await snap(page)
+  expect(goal.score).toEqual([1, 0])
+  expect(goal.celebration.hero).toBe(start.controlled[1].name)
+  await tap(page, 2)
+  expect((await snap(page)).replay.move).toBe('Bicycle kick')
+  await tap(page, 0)
+  await step(page, 1530)
+  expect((await snap(page)).side).toBe(1)
+  expect((await snap(page)).controlled.map((p: any) => p.side)).toEqual([0, 0])
+  await tap(page, 9)
+  await expect(page.locator('dialog')).toContainText('Our squad')
+  expect(errors).toEqual([])
+})
+
+async function finish(page: Page, score = [1, 0]) {
+  await page.evaluate((result) => {
+    const m = (window as any).qaMatch as Match
+    m.score = result
+    m.phase = 'playing'
+    m.elapsed = m.duration
+    ;(window as any).advanceTime(25)
+  }, score)
+}
+test('An existing League can switch to co-op, reload and return to solo without losing a fixture', async ({
+  page,
+}) => {
+  await open(page)
+  await action(page, 'mode-1')
+  await action(page, 'start')
+  await action(page, 'play')
+  await finish(page)
+  await action(page, 'hub')
+  const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('mx-League')!))
+  const old = await save()
+  expect(old.round).toBe(1)
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('mx-League')!)
+    delete data.coop
+    localStorage.setItem('mx-League', JSON.stringify(data))
+  })
+  await page.reload()
+  await action(page, 'mode-1')
+  expect((await snap(page)).style).toBe('solo')
+  await action(page, 'players-coop')
+  await page.reload()
+  await action(page, 'mode-1')
+  expect((await snap(page)).style).toBe('coop')
+  await attach(page, 0, 'Stadia Controller')
+  await attach(page, 1, 'DualSense Wireless Controller')
+  await picture(page, 'league')
+  expect((await save()).rounds).toEqual(old.rounds)
+  await action(page, 'play')
+  await step(page, 1420)
+  await tap(page, 0)
+  await step(page, 600)
+  await tap(page, 0, 1)
+  expect(await page.evaluate(() => (window as any).qaMatch.passes)).toEqual([2, 0])
+  await finish(page, [2, 0])
+  await expect(page.locator('h2')).toHaveText('Victory')
+  await expect(page.locator('[data-act=teams]')).toHaveCount(0)
+  await action(page, 'hub')
+  const second = await save()
+  expect(second.round).toBe(2)
+  expect(second.rounds[1][0].x).toBe(2)
+  await action(page, 'players-1')
+  expect((await save()).rounds).toEqual(second.rounds)
+  await action(page, 'play')
+  expect((await snap(page)).controlled).toHaveLength(1)
+})
+
+test('Co-op Cup rotates shootout duties and advances to a shared trophy', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await open(page)
+  await action(page, 'mode-2')
+  await action(page, 'players-coop')
+  await picture(page, 'cup')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await picture(page, 'phone')
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await action(page, 'start')
+  await action(page, 'play')
+  await page.evaluate(() => {
+    Math.random = () => 0.5
+  })
+  await finish(page, [0, 0])
+  await picture(page, 'penalty')
+  for (const [i, player] of [1, 2, 2, 1, 1, 2].entries()) {
+    expect((await snap(page)).penaltyPlayer).toBe(player)
+    await page.keyboard.press(player === 1 ? 'ArrowLeft' : 'a')
+    expect((await snap(page)).phase).toBe('penalty')
+    const key = i % 2 ? (player === 1 ? 'Space' : 'k') : player === 1 ? 'a' : 'ArrowLeft'
+    await page.keyboard.press(key)
+    await step(page, 1840)
+  }
+  expect((await snap(page)).penalties).toEqual([3, 0])
+  expect((await snap(page)).celebration.kind).toBe('shootout')
+  await action(page, 'skip')
+  await step(page, 50)
+  await action(page, 'hub')
+  await page.reload()
+  await action(page, 'mode-2')
+  for (const round of [1, 2]) {
+    expect((await snap(page)).round).toBe(round)
+    await action(page, 'play')
+    expect((await snap(page)).style).toBe('coop')
+    await finish(page)
+    if (round === 2) {
+      expect((await snap(page)).celebration.kind).toBe('trophy')
+      await action(page, 'skip')
+      await step(page, 50)
+    }
+    await action(page, 'hub')
+  }
+  await expect(page.locator('h2')).toHaveText('Champions!')
+  expect(errors).toEqual([])
+})
+
+test('Co-op controller menus and penalties only accept a decision from the active gamepad', async ({
+  page,
+}) => {
+  await open(page)
+  await attach(page, 0, 'Stadia Controller')
+  await attach(page, 1, 'DualSense Wireless Controller')
+  await tap(page, 12)
+  await tap(page, 0)
+  await tap(page, 15)
+  expect((await snap(page)).style).toBe('coop')
+  await tap(page, 0)
+  await tap(page, 0)
+  expect((await snap(page)).screen).toBe('hub')
+  await tap(page, 0, 1)
+  await finish(page, [0, 0])
+  await expect(page.locator('.broadcast')).toContainText('P1 · Shoot')
+  await tap(page, 0, 1)
+  expect((await snap(page)).phase).toBe('penalty')
+  await tap(page, 0)
+  await step(page, 1800)
+  await expect(page.locator('.broadcast')).toContainText('P2 · Dive')
+  await expect(page.locator('.broadcast')).toContainText('× to confirm')
+  await picture(page, 'keeper')
+  await tap(page, 0)
+  expect((await snap(page)).phase).toBe('penalty')
+  await tap(page, 0, 1)
+  expect((await snap(page)).phase).toBe('penaltyFlight')
 })

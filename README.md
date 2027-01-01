@@ -12,13 +12,19 @@ The original 52-second theme loops on the title screen, during team selection an
 
 ## Two players on one screen
 
-Open **Friendly → 2 players**. Player 1 has a lime marker and attacks right. Player 2 has a cyan marker and attacks left. Both teams share the same camera. The two nameplates show who you control and how much energy they have left.
+Choose **2P Co-op** in Friendly, League or Cup to play on the same team against the computer. You can also switch between **1 player** and **2P Co-op** on the standings or fixtures screen before a match. League and Cup each remember their own selection and results. Choose **Play together** to continue a shared competition.
+
+Both partners attack right. Player 1 has a lime marker and Player 2 has a cyan one. Each controls a different footballer with a separate energy bar. Let go of the stick or movement keys and press **Pass** or **Lob** to find your partner. Aim to pick another teammate. The passer then takes control of the new receiver, leaving the partner free to continue a run. Use **Switch player** to change footballers without taking your partner's player.
+
+In a Cup shootout, P1 shoots first and P2 makes the first dive. Swap roles for each subsequent pair of kicks. The banner shows whose turn it is and which controls to use.
+
+Choose **Friendly → 2P Versus** to face each other. In Versus, Player 1 attacks right and Player 2 attacks left. Both local modes share the same camera.
 
 - With one controller, Player 1 uses the controller and Player 2 gets the full keyboard.
 - With two controllers, press a button on each while the game is in focus. Check the assignments under the team badges.
 - With one keyboard, use the split controls below. If a keyboard misses simultaneous presses, try a controller for one side.
 
-Use **Swap controls** before kickoff or in the pause menu to change sides. The match pauses if a controller disconnects. Reconnect it or use the keyboard, check the assignments and choose **Resume**. League and Cup are solo competitions. All modes work offline.
+Use **Swap controls** before kickoff or in the pause menu to change sides. The match pauses if a controller disconnects. Reconnect it or use the keyboard, check the assignments and choose **Resume**. All modes work offline.
 
 ![Two-player Friendly with lime and cyan markers](docs/local-play.png)
 
@@ -26,7 +32,7 @@ Use **Swap controls** before kickoff or in the pause menu to change sides. The m
 
 Connect a Stadia, Xbox, PlayStation or other standard gamepad to your device. Focus the game and press a button to make the controller visible. If your browser blocks sound, click inside the game once.
 
-Use the left stick or D-pad to navigate, the bottom face button to select and the right face button to go back. In Friendly setup, press right to choose two players. Use the shoulder buttons to change your club, or navigate to either club and press left or right. Press Menu to kick off. The in-game **Controls** panel shows the current assignments.
+Use the left stick or D-pad to navigate, the bottom face button to select and the right face button to go back. In setup, press left or right to cycle between solo, Versus (Friendly only) and Co-op. Use the shoulder buttons to change your club, or navigate to either club and press left or right. Press Menu to kick off. The in-game **Controls** panel shows the current assignments.
 
 | Action | Stadia / Xbox | PlayStation | Solo or P1 keys | P2 split keys |
 | --- | --- | --- | --- | --- |
@@ -42,7 +48,7 @@ Use the left stick or D-pad to navigate, the bottom face button to select and th
 | Skip celebration and replay | A or B | × or ○ | Space | Enter |
 | Pause | Menu | Options | Esc or P | P |
 
-With the full keyboard you can also move with the arrows and tackle with **E**. **M** toggles sound and **F** toggles fullscreen. In a shootout, hold left, centre or right and press the bottom face button, or use the left arrow, Space or right arrow on the keyboard.
+With the full keyboard you can also move with the arrows and tackle with **E**. **M** toggles sound and **F** toggles fullscreen. In a shootout, hold left, centre or right and press the bottom face button. On a shared keyboard, P1 uses A, Space or D and P2 uses the left arrow, K or the right arrow. The full keyboard supports the arrows or A and D, with Space for centre.
 
 Aim passes toward teammates. Press Shoot while receiving a pass to finish first time. Aim shots with up or down to pick a corner, or leave vertical input neutral for assisted aim. Teammates and keepers are computer-controlled. Keepers clear automatically.
 
@@ -78,7 +84,7 @@ Press **V** or tap **Fantasy**. The second line of the button shows what your pl
 | In a central shooting position | Flick the ball up for a volley. From close range or an angle, try a rabona. |
 | A pass is on its way | Queue a heel flick in midfield or a first-time finish near goal. The height and angle of the incoming ball determine the finish. |
 
-For a **bicycle kick**, send a high cross into the box with **Z** or **Lob**. When the receiver has their back to goal, tap **Fantasy** or press **V** while the ball is in the air. To turn the receiver yourself, hold toward your own goal as you press Fantasy. That means left for Player 1 and right for Player 2. Aim up or down for a corner. A low delivery can lead to a volley or a rabona instead.
+For a **bicycle kick**, send a high cross into the box with **Z** or **Lob**. When the receiver has their back to goal, tap **Fantasy** or press **V** while the ball is in the air. To turn the receiver yourself, hold toward your own goal as you press Fantasy. In Co-op both players hold left. In Versus, Player 1 holds left and Player 2 holds right. Aim up or down for a corner. A low delivery can lead to a volley or a rabona instead.
 
 For a **scorpion kick**, go wide past the intended scorer. Tap **Fantasy** to cross back towards them. Tap **Fantasy** again while the receiver faces goal, then watch the high cutback drop behind them.
 

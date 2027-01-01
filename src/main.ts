@@ -7,7 +7,7 @@ import './styles.css'
 import { icon, brand, crest } from './art'
 import { clubs, numbers, generate, advance, standings, stages, type Mode, type Competition } from './clubs'
 import { attributes, ratings, roles } from './skills'
-import { Match, clamp, type Input, type Action, type Player } from './match'
+import { Match, clamp, type Input, type Action, type Player, type PlayStyle } from './match'
 import { Controllers, keyboardAction, keyboardMotion, type Pad } from './controllers'
 import { padMenu } from './pad-menu'
 import { Broadcast } from './audio'
@@ -55,9 +55,10 @@ const inputs: Input[] = Array.from({ length: 2 }, () => ({
   actions: new Set<Action>(),
 }))
 const pads = new Controllers()
-let twoPlayers = false,
-  connectionNote = ''
-const local = () => twoPlayers && mode === 'Friendly'
+const styles: Record<Mode, PlayStyle> = { Friendly: 'solo', League: 'solo', Cup: 'solo' }
+let connectionNote = ''
+const local = () => styles[mode] !== 'solo'
+const coop = () => styles[mode] === 'coop'
 // A lone pad gets its own side. With zero or two pads, keyboard halves stay separate.
 function keyboardSide() {
   if (!local()) return 0
@@ -112,7 +113,7 @@ function page(id: string, html: string) {
     preview = false
     audio.start('menu')
   }
-  app.classList.remove('celebrating', 'pens', 'replaying', 'pen-replay', 'local', 'friendly')
+  app.classList.remove('celebrating', 'pens', 'replaying', 'pen-replay', 'local', 'friendly', 'coop')
   document.body.dataset.screen = id
   app.innerHTML = html
   app.scrollTop = 0
@@ -175,6 +176,7 @@ function chooseMode(i: number) {
   mode = modes[i]
   comp = campaigns[mode] || undefined
   if (comp) {
+    styles[mode] = comp.coop ? 'coop' : 'solo'
     roundPage = mode === 'League' ? -1 : comp.round
     hub()
   } else setup()
@@ -205,7 +207,19 @@ function squad(id: number) {
 }
 function setupHint() {
   if (!pads.count) return ''
-  return mode === 'Friendly' ? '← → Players · Menu to kick off' : 'LB / RB · Change team'
+  return mode === 'Friendly' ? '← → Players · Menu to kick off' : '← → Players · LB / RB Club'
+}
+function playerChoice() {
+  const button = (style: PlayStyle, id: string, title: string) =>
+    `<button data-act="players-${id}" aria-pressed="${styles[mode] === style}">${title}</button>`
+  return `<div class="players" role="group" aria-label="Players">
+    ${button('solo', '1', '1 player')}
+    ${mode === 'Friendly' ? button('versus', '2', '2P Versus') : ''}
+    ${button('coop', 'coop', icon('controls') + ' 2P Co-op')}
+  </div>`
+}
+function hubDevices() {
+  return `<span><b>P1</b> ${deviceName(0)}</span><span><b>P2</b> ${deviceName(1)}</span>${pads.count ? swapButton() : ''}`
 }
 function setup() {
   comp = undefined
@@ -215,22 +229,23 @@ function setup() {
     'setup',
     header() +
       `<main class="sheet"><div class="bar">${back()}<span class="pad-setup">${setupHint()}</span>${tips}</div>
-    <h2>${mode}</h2>${
-      friendly
-        ? `<div class="players" role="group" aria-label="Players">
-      <button data-act="players-1" aria-pressed="${!twoPlayers}">1 player</button>
-      <button data-act="players-2" aria-pressed="${twoPlayers}">${icon('controls')} 2 players</button>
-      </div>`
-        : `<p>${mode === 'League' ? 'Eight clubs. Seven fixtures. Finish top on points.' : 'Win three matches to lift the cup. Ties go to penalties.'}</p>`
-    }
-    <div class="teams">${team(user, local() ? 'Player 1 →' : 'Your club', 'user')}${friendly ? `<b>VS</b>${team(cpu, local() ? '← Player 2' : 'Opponent', 'cpu')}` : ''}</div>
-    ${friendly ? `<div class="devices" aria-live="polite">${assignments()}</div>` : ''}
-    <div class="options">${local() ? swapButton() : option('level', 'Difficulty', ['Casual', 'Pro', 'Elite'])}${option('duration', 'Match length', ['1 min', '2 min', '4 min'], [60, 120, 240])}</div>
+    <h2>${mode}</h2>
+    ${!friendly && !coop() ? `<p>${mode === 'League' ? 'Eight clubs. Seven fixtures. Finish top on points.' : 'Win three matches to lift the cup. Ties go to penalties.'}</p>` : ''}
+    ${playerChoice()}
+    <div class="teams">${team(user, coop() ? 'P1 + P2 →' : local() ? 'Player 1 →' : 'Your club', 'user')}${friendly ? `<b>VS</b>${team(cpu, coop() ? 'Computer' : local() ? '← Player 2' : 'Opponent', 'cpu')}` : ''}</div>
+    ${coop() ? '<p class="coop-guide">Both attack right. Release the stick or movement keys to pass to your partner.</p>' : ''}
+    ${friendly || coop() ? `<div class="devices" aria-live="polite">${assignments()}</div>` : ''}
+    <div class="options">
+      ${local() ? swapButton() : ''}
+      ${styles[mode] !== 'versus' ? option('level', 'Difficulty', ['Casual', 'Pro', 'Elite']) : ''}
+      ${option('duration', 'Match length', ['1 min', '2 min', '4 min'], [60, 120, 240])}
+    </div>
     ${primary('start', friendly ? 'Kick off' : mode === 'League' ? 'Start league' : 'Draw cup')}
   </main>`,
   )
   app.classList.toggle('local', local())
-  app.classList.toggle('friendly', friendly)
+  app.classList.toggle('friendly', friendly || coop())
+  app.classList.toggle('coop', coop())
 }
 function swapButton() {
   return pads.count
@@ -254,6 +269,7 @@ function fixtureList(c: Competition) {
     .join('')
 }
 function hub() {
+  match = undefined
   const c = comp!,
     league = c.mode === 'League',
     g = c.rounds[c.round][0]
@@ -291,8 +307,10 @@ function hub() {
             .join('')}</tbody></table>`
         : `<div class="round">${btn('prev', 'arrow', 'Previous round')}${league ? 'Matchday ' + (roundPage + 1) : stages[roundPage]}${btn('next', 'arrow', 'Next round')}</div>${fixtureList(c)}`
     }
+    ${c.finished ? '' : playerChoice()}
+    ${!c.finished && coop() ? `<div class="hub-devices" aria-live="polite">${hubDevices()}</div>` : ''}
     ${storageFailed ? '<p>Progress is available in this tab only.</p>' : ''}
-    ${primary(c.finished ? 'new' : 'play', c.finished ? 'New ' + c.mode : 'Play match')}
+    ${primary(c.finished ? 'new' : 'play', c.finished ? 'New ' + c.mode : coop() ? 'Play together' : 'Play match')}
   </main>`,
   )
 }
@@ -305,7 +323,7 @@ function updateMute() {
 function controlsGuide() {
   const second = local() && keyboardSide() < 0
   return `<h2>Controls</h2><div class="device-status">${icon('controls')}${deviceSummary()}</div>
-  <p>${local() ? 'P1 in lime attacks right. P2 in cyan attacks left.' : 'You attack to the right. Control the player marked in lime.'} Aim passes with movement and shots with up or down.</p>
+  <p>${coop() ? 'P1 in lime and P2 in cyan both attack right. Release movement to pass or cross to your partner. Use Switch to pick a free teammate.' : local() ? 'P1 in lime attacks right. P2 in cyan attacks left.' : 'You attack to the right. Control the player marked in lime.'} Aim passes with movement and shots with up or down.</p>
   <table class="bindings"><thead><tr><th>Action</th><th>Gamepad</th><th>${second ? 'P1 keys' : 'Keyboard'}</th>${second ? '<th>P2 keys</th>' : ''}</tr></thead>
   <tbody>${[
     ['Move', 'Stick / D-pad', second ? 'WASD' : 'WASD / ↑↓←→', '↑↓←→'],
@@ -331,7 +349,7 @@ function controlsGuide() {
     )
     .join('')}</tbody></table>
   <p>Gamepad buttons follow Stadia / Xbox and PlayStation positions. Use the D-pad to navigate, left or right to adjust, the bottom button to select and the right button to go back. Menu starts a match.</p>
-  <p>In Friendly, choose 2 players to face a friend. Use two controllers, one controller and a keyboard, or share a keyboard. In a shootout, hold left, centre or right and press the bottom button.</p>
+  <p>Choose 2P Co-op to team up against the computer in any mode, or 2P Versus to face a friend in Friendly. Use two controllers, one controller and a keyboard, or share a keyboard. In a shootout, hold left, centre or right and press the bottom button. Co-op partners take turns shooting and diving. On a shared keyboard, P1 uses A, Space or D and P2 uses ←, K or →.</p>
   <div class="guide">${[['Mute / Fullscreen', 'M / F']]
     .map(([a, b]) => `<div>${a}<kbd>${b}</kbd></div>`)
     .join('')}</div>
@@ -353,7 +371,7 @@ function openPanel(id: string, club = user) {
     settings: `<h2>Settings</h2>${option('camera', 'Camera', cameras)}${range('music', 'Music')}${range('crowd', 'Crowd')}${range('effects', 'Effects')}
       <button class="secondary" data-act="toggle">${icon(prefs.muted ? 'mute' : 'sound')}${prefs.muted ? 'Unmute' : 'Mute sound'}</button>${primary('close', 'Done')}`,
     reset: `<h2>Start over?</h2><p>Starting a new ${mode.toLowerCase()} will replace this competition and all its results.</p>${primary('new', 'Choose club')}<button class="secondary" data-act="close">Cancel</button>`,
-    pause: `<h2>Paused</h2><p>${match?.clock} · ${mode}</p>${pauseDevices()}${primary('resume', 'Resume')}<button class="secondary" data-act="squad-${user}">${local() ? 'P1 · ' : ''}Squad</button>${local() ? `<button class="secondary" data-act="squad-${cpu}">P2 · Squad</button>` : ''}<button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="settings">Settings</button>${mode === 'Friendly' ? '<button class="secondary" data-act="retry">Restart match</button>' : ''}${match?.phase === 'victory' ? '<button class="text" data-act="finish">View results</button>' : '<button class="text" data-act="quit">Leave match</button>'}`,
+    pause: `<h2>Paused</h2><p>${match?.clock} · ${mode}${coop() ? ' · Co-op' : ''}</p>${pauseDevices()}${primary('resume', 'Resume')}<button class="secondary" data-act="squad-${user}">${coop() ? 'Our squad' : local() ? 'P1 · Squad' : 'Squad'}</button>${styles[mode] === 'versus' ? `<button class="secondary" data-act="squad-${cpu}">P2 · Squad</button>` : ''}<button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="settings">Settings</button>${mode === 'Friendly' ? '<button class="secondary" data-act="retry">Restart match</button>' : ''}${match?.phase === 'victory' ? '<button class="text" data-act="finish">View results</button>' : '<button class="text" data-act="quit">Leave match</button>'}`,
     quit: `<h2>Leave match?</h2><p>This match will be discarded.${comp ? ' Previous rounds are saved.' : ''}</p>${primary('leave', 'Leave match')}<button class="secondary" data-act="close">Cancel</button>`,
   }
   dialog.classList.toggle('squad', id === 'squad')
@@ -414,7 +432,7 @@ function play() {
     mode === 'Cup',
     prefs.level,
     (s, x) => audio.play(s, x),
-    local(),
+    styles[mode],
   )
   page(
     'match',
@@ -461,14 +479,13 @@ let lastPhase = '',
   lastFantasy = '',
   lastControl = ''
 let replayTime = -Infinity
-function playerTag(m: Match, p: Player) {
-  const side = p.side
+function playerTag(m: Match, p: Player, side: number) {
   const el = $(side ? '.tag.away' : '.tag')
   if (el.dataset.player !== p.name) {
     el.dataset.player = p.name
     el.innerHTML =
       (m.local ? `<span class="player-id">P${side + 1}</span>` : '') +
-      crest(m.teams[side]) +
+      crest(m.teams[p.side]) +
       `<b>${p.number}</b>${p.name}` +
       (m.local
         ? `<button class="duo-trick" data-act="trick-${side}" aria-label="Player ${side + 1} Fantasy"></button>`
@@ -487,10 +504,15 @@ function playerTag(m: Match, p: Player) {
     const action = m.fantasyFor(p)
     const queued = m.receiver === p && m.fantasyQueued
     const key = pads.forSide(side, true)?.glyphs[3] ?? (side && keyboardSide() < 0 ? 'I' : 'V')
-    const hint = queued ? 'Queued' : action ? key + ' · ' + action : side ? '←' : '→'
+    const hint = queued ? 'Queued' : action ? key + ' · ' + action : p.side ? '←' : '→'
     if (trick.textContent !== hint) trick.textContent = hint
     trick.disabled = !action || queued
   }
+}
+function shootoutHint(slot: number) {
+  const pad = pads.forSide(slot, true)
+  if (pad) return 'Aim with the stick · ' + pad.glyphs[0] + ' to confirm'
+  return slot === 1 && keyboardSide() < 0 ? '←  ·  K  ·  →' : 'A  ·  Space  ·  D'
 }
 function draw(dt: number) {
   const m = match!
@@ -504,11 +526,13 @@ function draw(dt: number) {
   $('#score').textContent = (pen ? m.pens : m.score).join(' – ')
   const scene = m.celebration
   const replay = m.replay
-  const state = m.phase + m.label + (replay?.index ?? -1)
+  const hint = m.phase === 'penalty' && m.coop ? shootoutHint(m.penSlot) : m.sub
+  const state = m.phase + m.label + (replay?.index ?? -1) + hint
   if (state !== lastPhase) {
     lastPhase = state
     $('.broadcast').hidden = !m.label || m.phase === 'playing'
-    $('.broadcast').innerHTML = `<strong>${m.label}</strong><small>${m.sub}</small>`
+    $('.broadcast').classList.toggle('p2-turn', m.phase === 'penalty' && m.penSlot === 1)
+    $('.broadcast').innerHTML = `<strong>${m.label}</strong><small>${hint}</small>`
     $('.penalty').hidden = m.phase !== 'penalty'
     app.classList.toggle('pens', pen)
     app.classList.toggle('celebrating', !!scene || !!replay?.active)
@@ -547,7 +571,7 @@ function draw(dt: number) {
     replayTime = replay.sourceTime
   }
   if (scene || replay?.active) return
-  for (const player of m.controlled) playerTag(m, player)
+  m.controlled.forEach((player, slot) => playerTag(m, player, slot))
   const side = touchSide(),
     p = m.controlled[side]
   const own = m.owner === p,
@@ -619,7 +643,7 @@ function result() {
   const outcome =
     score[0] === score[1]
       ? 'Draw'
-      : m.local
+      : m.style === 'versus'
         ? score[0] > score[1]
           ? 'Player 1 wins'
           : 'Player 2 wins'
@@ -629,7 +653,7 @@ function result() {
   const poss = Math.round((100 * m.possession[0]) / (m.possession[0] + m.possession[1] || 1))
   page(
     'result',
-    `<main class="sheet stats"><span class="eyebrow">Full time · ${mode}</span><h2>${outcome}</h2>
+    `<main class="sheet stats"><span class="eyebrow">Full time · ${mode}${m.coop ? ' · Co-op' : ''}</span><h2>${outcome}</h2>
   <div class="final">${crest(user)}${clubs[user].code}<b>${m.score.join(' – ')}</b>${clubs[cpu].code}${crest(cpu)}</div>
   ${pens ? `<p>Penalties · ${m.pens.join(' – ')}</p>` : ''}<p>${m.goals.join(' · ')}</p>
   ${[
@@ -640,7 +664,7 @@ function result() {
   ]
     .map(([label, a, b]) => `<div class="stat"><b>${a}</b>${label}<b>${b}</b></div>`)
     .join('')}
-  ${primary(comp ? 'hub' : 'retry', comp ? 'View ' + mode : 'Rematch')}${m.local ? '<button class="secondary" data-act="teams">Change teams</button>' : ''}<button class="text" data-act="home">Main menu</button></main>`,
+  ${primary(comp ? 'hub' : 'retry', comp ? 'View ' + mode : 'Rematch')}${m.local && !comp ? '<button class="secondary" data-act="teams">Change teams</button>' : ''}<button class="text" data-act="home">Main menu</button></main>`,
   )
   setTimeout(() => {
     if (screen === 'result' && match === m) audio.stop()
@@ -674,8 +698,12 @@ function act(a: string) {
       chooseMode(+arg)
       break
     case 'players':
-      twoPlayers = arg === '2'
-      setup()
+      styles[mode] = arg === 'coop' ? 'coop' : arg === '2' && mode === 'Friendly' ? 'versus' : 'solo'
+      if (screen === 'hub' && comp) {
+        comp.coop = coop()
+        save(mode, comp)
+        hub()
+      } else setup()
       break
     case 'teams':
       match = undefined
@@ -726,6 +754,7 @@ function act(a: string) {
       if (mode === 'Friendly') play()
       else {
         comp = generate(mode, user)
+        comp.coop = coop()
         campaigns[mode] = comp
         save(mode, comp)
         roundPage = mode === 'League' ? -1 : 0
@@ -877,6 +906,13 @@ window.addEventListener('keydown', (e) => {
         Space: 0,
         ArrowUp: 0,
       }
+      if (match.coop) {
+        const seat = keyboardSide()
+        if (seat >= 0 && seat !== match.penSlot) return
+        if (seat < 0 && match.penSlot === 0 && k.startsWith('Arrow')) return
+        if (seat < 0 && match.penSlot === 1 && !k.startsWith('Arrow') && k !== 'KeyK') return
+        if (k === 'KeyK') d[k] = 0
+      }
       if (k in d) match.choose(d[k])
       return
     }
@@ -955,7 +991,8 @@ function touchInput() {
 function refreshDevices() {
   homePadHint()
   if (screen === 'setup') $('.pad-setup').textContent = setupHint()
-  if (screen === 'setup' && mode === 'Friendly') {
+  if (screen === 'hub' && $('.hub-devices')) $('.hub-devices').innerHTML = hubDevices()
+  if (screen === 'setup' && $('.devices')) {
     $('.devices').innerHTML = assignments()
     if (local()) $('.options').firstElementChild!.outerHTML = swapButton()
   }
@@ -991,7 +1028,8 @@ function padCommand(pad: Pad, side: number) {
     return true
   }
   if (m.phase.startsWith('penalty')) {
-    if (pad.pressed(0) || pad.pressed(1)) m.choose(Math.abs(pad.x) > 0.35 ? Math.sign(pad.x) : 0)
+    if (side === m.penSlot && (pad.pressed(0) || pad.pressed(1)))
+      m.choose(Math.abs(pad.x) > 0.35 ? Math.sign(pad.x) : 0)
     return false
   }
   if (pad.pressed(8)) camera()
@@ -1061,6 +1099,8 @@ function state() {
     mode,
     paused,
     local: local(),
+    style: styles[mode],
+    penaltyPlayer: m?.phase === 'penalty' ? m.penSlot + 1 : undefined,
     devices: [deviceName(0), ...(local() ? [deviceName(1)] : [])],
     controlled: m?.controlled.map((p) => ({
       side: p.side,

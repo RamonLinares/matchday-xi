@@ -1,0 +1,4 @@
+MATCHDAY XI
+The footballers, uniforms and animations are original procedural Three.js designs.
+OpenAI ImageGen created the cover art using two in-game replay frames of Silva.
+OpenAI Sound generated the instrumental theme and nine match recordings.

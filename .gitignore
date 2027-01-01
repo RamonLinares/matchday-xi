@@ -1,0 +1,18 @@
+node_modules/
+dist/
+test-results/
+artifacts/*
+!artifacts/Player-Studio.html
+*.log
+.DS_Store
+.sound/
+.assets/
+__pycache__/
+.env
+.env.*
+*.key
+*.pem
+playwright-report/
+# Historical realistic player, unused by the game and Player Studio
+src/footballer.glb
+src/model.ts

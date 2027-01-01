@@ -1,0 +1,21 @@
+MATCHDAY XI  /  CELEBRATION CREDITS
+
+The shirt, shorts, boots and kit texture were adapted from Low Poly Soccer Player by PropShop.
+https://www.fab.com/listings/49664d36-acb5-4187-b14c-19db96ec4859
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+The clothing was separated, resized, refitted and rigged to a different character.
+Matchday XI changes the colours and graphics at runtime. PropShop does not endorse this game.
+
+The body, skin, facial shapes, teeth, brows, eyes, hair and bone weights use
+MakeHuman Community and MPFB core assets under CC0.
+https://static.makehumancommunity.org/about/license.html
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+Carnegie Mellon University Graphics Lab. MotionBuilder BVH conversion by Bruce Hahne.
+Clips 09_01, 79_69, 80_43 and 142_09 were trimmed, retargeted and combined with
+game-specific animation. https://github.com/una-dinosauria/cmu-mocap
+
+OpenAI Sound generated the instrumental theme and nine match recordings.

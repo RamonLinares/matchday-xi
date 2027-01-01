@@ -1,10 +1,14 @@
 # I made a football game in a day with OpenAI Codex
 
+[Play Matchday XI](https://ramonlinares.github.io/matchday-xi/) · [Original prompts](#the-actual-prompt-sequence) · [Recording instructions](#how-to-get-the-old-versions-on-screen)
+
+The following is my production script. Links to archived builds, screenshots and recordings open files in the private editing kit.
+
 **Working YouTube title** · Can Codex build a whole football game in one day?
 
 **Thumbnail** · Freeze Parks in the middle of his knee slide. Put the detailed player on the left and the smiling one on the right. Use the words **I CHANGED MY MIND**. [Matching frame](artifacts/story/comparison.png)
 
-[Watch both player designs](artifacts/story/players-before-after.mp4) · [Watch the final highlights](artifacts/highlights/Matchday-Highlights.mp4) · [Play Matchday XI](Matchday-XI.html) · [Original prompts](#the-actual-prompt-sequence) · [Recording instructions](#how-to-get-the-old-versions-on-screen)
+[Watch both player designs](artifacts/story/players-before-after.mp4) · [Watch the final highlights](artifacts/highlights/Matchday-Highlights.mp4) · [Play offline](Matchday-XI.html)
 
 **For the editor** — Unzip the local production kit before opening this file. Keep the folders together so the links work. The videos, ready-to-play builds and both character viewers work without Git or a development server. The kit contains private project files and retired model assets. Use the finished footage and credits for YouTube.
 
@@ -128,7 +132,7 @@ This is a voiceover draft. The times are an editing plan. The prompts farther do
 
 ## The actual prompt sequence
 
-These are my messages in order, with the original spelling. Each quote is a separate turn. The video groups related ideas together, so the colour choice and the replay clarification appear earlier in the edit. The short replies used context from the previous exchange. The GitHub requests describe my own private project and are optional for anyone following along.
+These are my messages in order, with the original spelling. Each quote is a separate turn. The video groups related ideas together, so the colour choice and the replay clarification appear earlier in the edit. The short replies used context from the previous exchange. I kept the project private during development and later [published the game on GitHub Pages](https://ramonlinares.github.io/matchday-xi/).
 
 ### 1 · Give Codex the game and the priority
 
@@ -299,7 +303,7 @@ Open that directory's `Matchday-XI.html`. Use the direct Git export if byte-for-
 
 ### Recreate 00 from the local archive
 
-This step requires a checkout with the first commit **and** the local files below. The private Git repository alone lacks these large, retired inputs. The prepared HTML and original recordings can be used without rebuilding anything.
+This step requires a checkout with the first commit **and** the local files below. The public repository excludes these retired inputs. The prepared HTML and original recordings in the private production kit can be used without rebuilding anything.
 
 - `artifacts/previous/view.ts`, `kit.ts` and `celebration.ts` in the same folder
 - `src/model.ts` and `src/footballer.glb`
@@ -347,7 +351,7 @@ npm run build
 npm test
 ```
 
-The current build passed **49 tests**. The browser suite starts and stops a preview on `127.0.0.1:4188`. The [development log](progress.md) records the changes and earlier test counts. The [controls guide](README.md) covers each mode. The game, archived releases and capture scripts run locally. Nothing in these instructions publishes the private repository.
+The current build passed **49 tests**. The browser suite starts and stops a preview on `127.0.0.1:4188`. The [development log](progress.md) records the changes and earlier test counts. The [controls guide](README.md) covers each mode. The game, archived releases and capture scripts run locally.
 
 ## Credits for the video description
 
@@ -357,4 +361,4 @@ The current build passed **49 tests**. The browser suite starts and stops a prev
 >
 > The earlier body and facial assets came from MakeHuman Community and MPFB under CC0. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Carnegie Mellon University Graphics Lab. MotionBuilder BVH conversion by Bruce Hahne. Clips 09_01, 79_69, 80_43 and 142_09 were trimmed, retargeted and combined with custom animation. [Motion archive](https://github.com/una-dinosauria/cmu-mocap)
 
-Keep the [full credits](docs/previous-player-credits.txt) alongside footage of the retired model. Crop private account details out of screen recordings. These project-relative links are for editing locally. The repository is private.
+Keep the [full credits](docs/previous-player-credits.txt) alongside footage of the retired model. Crop private account details out of screen recordings. The archived footage and retired models linked in this guide are in the private production kit.

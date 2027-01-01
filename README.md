@@ -1,5 +1,9 @@
 # Matchday XI
 
+**[Play Matchday XI in your browser](https://ramonlinares.github.io/matchday-xi/)**
+
+Your saves stay in the browser you use to play. The online and downloaded versions have separate saves.
+
 Download [Matchday-XI.html](Matchday-XI.html) using GitHub’s **Download raw file** button or open the file from a local checkout. Use a browser with WebGL 2 and audio enabled. The file contains the game, artwork, fonts and sounds. It works offline. On a phone, landscape gives a wider view.
 
 The original 52-second theme loops on the title screen, during team selection and in the competition menus. If the browser blocks autoplay, click **Play music** or interact with the menu. Use **Stop music** to switch it off or adjust **Music** in Settings. **Stadium sound** previews the crowd on its own. At kickoff the theme fades out as the crowd fades in.
@@ -123,6 +127,8 @@ Shootout winners celebrate the deciding kick. Win the league or play the cup fin
 The little footballers have the same hair, kit, boots and squad number in every camera. Open [Player Studio](artifacts/Player-Studio.html) to rotate your favourite player, see their celebration or browse all eight clubs. See [player design notes](docs/players.md) for details.
 
 ## Development
+
+GitHub Pages serves the standalone game. After a game change, run `npm run build` and commit the updated `Matchday-XI.html`. The [Pages workflow](.github/workflows/pages.yml) publishes it as `index.html` when pushed to `main`.
 
 Use Node.js with npm. Run `npm ci`, then `npm run dev` for the development server on 127.0.0.1 port 5188. The production build command `npm run build` type-checks and creates the static site in `dist/` plus the standalone HTML file in the project root. `npm run preview` serves the production build on 127.0.0.1 port 4188.
 

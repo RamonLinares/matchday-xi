@@ -1,4 +1,4 @@
-export type Mode = 'Friendly' | 'League' | 'Cup'
+export type Mode = 'Friendly' | 'League' | 'Cup' | 'Manager'
 export const clubs = [
   [
     'Azure Falcons',

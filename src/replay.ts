@@ -35,7 +35,9 @@ const pose = (): Pose => ({
 })
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
-const capacity = 540
+// Seconds of live play, independent of the accelerated scoreboard clock.
+const passWindow = 3
+const capacity = 120 * (passWindow + 3) // Also retain the wind-up and the flight of the shot.
 class Frame {
   time = 0
   ball = { x: 0, z: 0, h: 0, vx: 0, vz: 0 }
@@ -98,18 +100,35 @@ class Frame {
   }
 }
 
-type Strike = { time: number; index: number; move: SkillMove | null }
-type Camera = 'Skill cam' | 'Chase cam' | 'Goal line'
+type Strike = { time: number; index: number; move: SkillMove | null; shot: boolean }
+type Camera = 'Build-up' | 'Skill cam' | 'Chase cam' | 'Goal line'
 type Cut = { name: Camera; from: number; to: number; rate: number }
 
 export class Recorder {
   private frames: Frame[] = []
   private count = 0
   private next = 0
+  private pass?: Strike
   strike?: Strike
   clear() {
     this.count = this.next = 0
+    this.pass = undefined
     this.strike = undefined
+  }
+  receive(p: Player) {
+    const incoming = this.strike
+    this.strike = undefined
+    // A flick into a volley is part of the same player's finish.
+    if (incoming?.move === 'Flick up' && incoming.index === p.side * 11 + p.i) return
+    this.pass =
+      incoming && !incoming.shot && Math.floor(incoming.index / 11) === p.side && incoming.index % 11 !== p.i
+        ? incoming
+        : undefined
+  }
+  kick(p: Player, time: number, shot: boolean) {
+    // A first-time finish or heel flick never goes through Match.give().
+    if (this.strike) this.receive(p)
+    this.strike = { time, index: p.side * 11 + p.i, move: null, shot }
   }
   capture(m: Match, time: number) {
     const frame = (this.frames[this.next] ??= new Frame())
@@ -127,7 +146,16 @@ export class Recorder {
     const scorer = m.last.side * 11 + m.last.i
     const strike =
       this.strike?.index === scorer && this.strike.time >= frames[0].time ? this.strike : undefined
-    return new Replay(frames, side, scorer, strike)
+    const pass =
+      strike?.shot &&
+      m.last.side === side &&
+      this.pass &&
+      this.pass.time >= frames[0].time &&
+      this.pass.time < strike.time &&
+      strike.time - this.pass.time <= passWindow + 1e-8
+        ? this.pass
+        : undefined
+    return new Replay(frames, side, scorer, strike, pass)
   }
 }
 
@@ -147,6 +175,7 @@ export class Replay {
     public side: number,
     public scorer: number,
     strike?: Strike,
+    readonly pass?: Strike,
   ) {
     this.end = frames.at(-1)!.time
     const start = frames[0].time
@@ -156,6 +185,13 @@ export class Replay {
     this.origin = impact.players[scorer]
     this.destination = frames.at(-1)!.ball
     this.skillAngle = this.move ? this.chooseAngle(impact) : 0
+    if (pass)
+      this.cuts.push({
+        name: 'Build-up',
+        from: Math.max(start, pass.time - 0.3),
+        to: this.contact,
+        rate: 0.8,
+      })
     if (this.move)
       this.cuts.push({
         name: 'Skill cam',
@@ -166,7 +202,11 @@ export class Replay {
     this.cuts.push(
       {
         name: 'Chase cam',
-        from: Math.max(start, this.end - 1.77, this.contact - 0.54),
+        // After a wide view of an ordinary goal, repeat just the shooting motion.
+        from:
+          pass && !this.move
+            ? Math.max(pass.time, this.contact - 0.18)
+            : Math.max(start, this.end - 1.77, this.contact - 0.54),
         to: this.end + 0.23,
         rate: 0.5,
       },

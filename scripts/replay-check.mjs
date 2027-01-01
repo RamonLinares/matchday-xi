@@ -17,9 +17,10 @@ const step = (ms) => page.evaluate((n) => window.advanceTime(n), ms)
 const snap = () => page.evaluate(() => JSON.parse(window.render_game_to_text()))
 const shot = (name) => page.screenshot({ path: 'artifacts/' + prefix + '-' + name + '.png' })
 const stills = new Map([
-  [123, 'skill'],
-  [191, 'chase'],
-  [266, 'line'],
+  [106, 'pass'],
+  [169, 'skill'],
+  [237, 'chase'],
+  [312, 'line'],
 ])
 const dir = '.assets/' + prefix
 mkdirSync(dir, { recursive: true })
@@ -58,7 +59,7 @@ try {
   let last = '',
     completed = false
   const views = new Set()
-  for (let i = 0; i < 320; i++) {
+  for (let i = 0; i < 370; i++) {
     if (i === 14) await press('v')
     if (i === 24) {
       await page.keyboard.down('ArrowUp')
@@ -91,7 +92,7 @@ try {
     }
   }
   assert.deepEqual(errors, [])
-  assert.deepEqual([...views], ['Skill cam', 'Chase cam', 'Goal line'])
+  assert.deepEqual([...views], ['Build-up', 'Skill cam', 'Chase cam', 'Goal line'])
   assert.ok(completed)
 } finally {
   await browser.close()

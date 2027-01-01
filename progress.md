@@ -58,3 +58,23 @@ Both players attack right and keep separate markers, movement, stamina and Fanta
 Verified a seven-match simulated co-op league with possession by both partners in all seven fixtures. Tested an offline Stadia cross into a keyboard bicycle kick, a League save from before co-op, a shared Cup win, and alternating gamepad and keyboard penalty controls. Gamepads were simulated in Chrome.
 
 The full suite passed all 32 tests and the standalone build check reported zero errors.
+
+## Manager career
+
+Added a separate Manager save in local storage under mx-Manager. Choose one of eight clubs and 35, 60 or 100 starting credits. Trade before matchdays one and four, compare position-weighted attributes and review the lineup and balance before confirming a deal. Squad checks keep a goalkeeper and ten outfield players available at all times.
+
+The interactive pitch supports six formations, starter and reserve swaps, and automatic selection. The chosen XI, skills, shirt numbers, formation and out-of-position penalties feed the live game. Play solo or in co-op, or simulate a fixture. Seasons retain the squad, transfer history, standings outcomes and funds. The save is updated after decisions and full time. An unreadable save requires confirmation before replacement.
+
+The production build and standalone game passed 36 regression and feature tests, plus separate tests of gamepad navigation and damaged saves. The standalone smoke test reported no errors. Simulating 25 seasons per club with transfers and all formations validated 1,400 serialized fixture checkpoints. Checked desktop and phone layouts in Chrome and stopped the temporary preview. Controller checks used simulated devices.
+
+## Sol
+
+Applied the selected seaside arcade design to the cover, menus, club office, transfers, competition screens, match HUD, touch actions, replays, celebrations and stadium boards. Kept the artwork, club colours and P1/P2 markers. Rebuilt Matchday-XI.html and refreshed the local play screenshot. Storage and gameplay rules are unchanged.
+
+All 39 Playwright tests passed, including a new offline cover and resumed-menu regression. The standalone smoke test reported zero errors. Checked 30 title, saved campaign and match layouts in Chrome, including touch emulation and ultrawide. The temporary loopback preview stopped after testing. Local evidence is in artifacts/sol/README.md.
+
+## Goal replays with the final pass
+
+The replay now opens with a 0.8× Build-up angle if the last pass was played within three live seconds of the shot. The pass is retained through a controlled touch or first-time finish and cleared by a change of possession, shot rebound or restart. The camera frames the passer and scorer, then follows the ball. Names and the sound of the pass accompany the new angle. The replay clock stays separate from live play.
+
+All 42 Playwright tests passed, including the three-second boundary, long deliveries, redirects, interceptions and touch replay controls. The offline build produced both the scorpion and bicycle kick demos. The two 13.75-second clips passed FFmpeg decode checks. The loopback test preview stopped after the suite.

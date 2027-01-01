@@ -1,5 +1,6 @@
 import { clubs } from './clubs'
 const shapes: Record<string, string> = {
+  Manager: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 4V2h8v2M6 17l4-5 3 2 5-6m-4 0h4v4"/><circle cx="7" cy="8" r="1"/>',
   sound: '<path d="M11 4 5 9H2v6h3l6 5zM15 8q4 4 0 8M18 5q7 7 0 14"/>',
   mute: '<path d="M11 4 5 9H2v6h3l6 5zM16 9l6 6m0-6-6 6"/>',
   controls:
@@ -23,7 +24,7 @@ const shapes: Record<string, string> = {
 }
 export const icon = (name: string) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`
-export const brand = `<div class="brand"><svg viewBox="0 0 60 40" fill="currentColor"><path d="M0 10h21l-5 6H5zm2 10h12l-2 6H7zm11 10h2l3 5zM36 1a19 19 0 1 0 .1 38A19 19 0 0 0 36 1Z"/><path fill="#071328" d="m29 15 11-2 5 9-8 8-10-5zm-9-3 6-7 4 1-6 9zm14-8 8-1 8 7-7 1-4-4zm18 12 1 10-7 7 2-10zM20 24l6 4 7 8-10-4Z"/></svg>MATCHDAY<span>XI</span></div>`
+export const brand = `<div class="brand"><svg viewBox="0 0 60 40" fill="currentColor"><path d="M0 10h21l-5 6H5zm2 10h12l-2 6H7zm11 10h2l3 5zM36 1a19 19 0 1 0 .1 38A19 19 0 0 0 36 1Z"/><path fill="var(--lagoon)" d="m29 15 11-2 5 9-8 8-10-5zm-9-3 6-7 4 1-6 9zm14-8 8-1 8 7-7 1-4-4zm18 12 1 10-7 7 2-10zM20 24l6 4 7 8-10-4Z"/></svg>MATCHDAY<span>XI</span></div>`
 export const emblem: Record<string, string> = {
   hawk: 'M15 39 36 33 60 34 71 30 88 39 73 39 56 54 48 73 47 57 29 69 44 49 23 54 39 42Z',
   tree: 'M50 20 31 44H39L23 61H45V72H55V61H77L61 44H69Z',

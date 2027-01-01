@@ -11,7 +11,10 @@ function press(el: HTMLElement) {
   const cmd = el.dataset.act
   el.click()
   // The team pickers and player count rebuild the setup sheet.
-  if (cmd && /^(user-|cpu-|players-|prev$|next$|swap$|fixtures$|table$)/.test(cmd))
+  if (
+    cmd &&
+    /^(user-|cpu-|players-|office-|market-|slot-|auto$|prev$|next$|swap$|fixtures$|table$)/.test(cmd)
+  )
     show(document.querySelector<HTMLElement>('[data-act="' + cmd + '"]'))
 }
 export function padMenu(pad: Pad, root: HTMLElement, screen: string, side: number) {
@@ -24,6 +27,12 @@ export function padMenu(pad: Pad, root: HTMLElement, screen: string, side: numbe
   }
   if (pad.pressed(9)) {
     find(modal ? '[data-act="resume"], [data-act="close"]' : '.primary')?.click()
+    return
+  }
+  if (!modal && root.classList.contains('manager-hub') && (pad.pressed(4) || pad.pressed(5))) {
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('.office-tabs button'))
+    const i = tabs.findIndex((b) => b.getAttribute('aria-pressed') === 'true')
+    press(tabs[(i + tabs.length + (pad.pressed(5) ? 1 : -1)) % tabs.length])
     return
   }
   if (!modal && screen === 'setup') {

@@ -4,6 +4,26 @@ import '@fontsource/barlow/latin-900-italic.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/anton/latin-400.css'
 import './styles.css'
+import './manager.css'
+import {
+  autoPick,
+  blocked,
+  budgets,
+  fee,
+  finishFixture,
+  isCareer,
+  lineup,
+  newCareer,
+  nextSeason,
+  sale,
+  simulateFixture,
+  swapPlayers,
+  trade,
+  trading,
+  type Career,
+  type Shape,
+} from './career'
+import { dealReview, Office, office } from './career-ui'
 import { icon, brand, crest } from './art'
 import { clubs, numbers, generate, advance, standings, stages, type Mode, type Competition } from './clubs'
 import { attributes, ratings, roles } from './skills'
@@ -16,7 +36,7 @@ import { View, cameras } from './view'
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!
 const app = $('#app'),
   dialog = $('#dialog') as HTMLDialogElement
-const modes: Mode[] = ['Friendly', 'League', 'Cup']
+const modes: Mode[] = ['Friendly', 'League', 'Cup', 'Manager']
 function read<T>(key: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem('mx-' + key) || 'null') ?? fallback
@@ -28,8 +48,10 @@ let storageFailed = false
 function save(key: string, value: unknown) {
   try {
     localStorage.setItem('mx-' + key, JSON.stringify(value))
+    return true
   } catch {
     storageFailed = true
+    return false
   }
 }
 const defaults = { muted: false, crowd: 83, effects: 90, music: 45, camera: 0, duration: 120, level: 1 }
@@ -48,6 +70,26 @@ let panel = '',
   paused = false,
   roundPage = 0
 const campaigns: Record<string, Competition | null> = { League: read('League', null), Cup: read('Cup', null) }
+let career: Career | undefined
+let invalidCareer = false,
+  savedCareer = true,
+  budget = 60
+let desk = new Office()
+try {
+  const raw = localStorage.getItem('mx-Manager')
+  if (raw !== null) {
+    const value = JSON.parse(raw)
+    if (isCareer(value)) career = value
+    else invalidCareer = true
+  }
+} catch (error) {
+  invalidCareer = error instanceof SyntaxError
+  savedCareer = false
+}
+function storeCareer() {
+  savedCareer = save('Manager', career)
+  if (savedCareer) invalidCareer = false
+}
 const inputs: Input[] = Array.from({ length: 2 }, () => ({
   x: 0,
   z: 0,
@@ -55,7 +97,7 @@ const inputs: Input[] = Array.from({ length: 2 }, () => ({
   actions: new Set<Action>(),
 }))
 const pads = new Controllers()
-const styles: Record<Mode, PlayStyle> = { Friendly: 'solo', League: 'solo', Cup: 'solo' }
+const styles: Record<Mode, PlayStyle> = { Friendly: 'solo', League: 'solo', Cup: 'solo', Manager: 'solo' }
 let connectionNote = ''
 const local = () => styles[mode] !== 'solo'
 const coop = () => styles[mode] === 'coop'
@@ -113,7 +155,17 @@ function page(id: string, html: string) {
     preview = false
     audio.start('menu')
   }
-  app.classList.remove('celebrating', 'pens', 'replaying', 'pen-replay', 'local', 'friendly', 'coop')
+  app.classList.remove(
+    'celebrating',
+    'pens',
+    'replaying',
+    'pen-replay',
+    'local',
+    'friendly',
+    'coop',
+    'manager-setup',
+    'manager-hub',
+  )
   document.body.dataset.screen = id
   app.innerHTML = html
   app.scrollTop = 0
@@ -131,7 +183,7 @@ function home() {
     <div class="modes">${modes
       .map(
         (m, i) => `<button data-act="mode-${i}" class="mode ${highlight === i ? 'on' : ''}">
-      <span class="pict">${icon(m)}</span><span class="copy"><strong>${m}</strong><small>${i && campaigns[m] && !campaigns[m]?.finished ? 'Resume · ' + clubs[campaigns[m]!.user].name : ['1 or 2 players', 'Round-robin season', 'Knockout tournament'][i]}</small></span>${icon('arrow')}</button>`,
+      <span class="pict">${icon(m)}</span><span class="copy"><strong>${m}</strong><small>${m === 'Manager' && career ? 'S' + career.season + ' · ' + clubs[career.league.user].name : i && campaigns[m] && !campaigns[m]?.finished ? 'Resume · ' + clubs[campaigns[m]!.user].name : ['1 or 2 players', 'Round-robin season', 'Knockout tournament', 'Build your club'][i]}</small></span>${icon('arrow')}</button>`,
       )
       .join('')}</div>
   </main>
@@ -168,13 +220,14 @@ function updatePreview() {
   stadium.innerHTML = `${preview ? 'Stop preview' : 'Stadium sound'} ${icon(preview ? 'stop' : 'play')}`
 }
 function select(i: number) {
-  highlight = (i + 3) % 3
+  highlight = (i + modes.length) % modes.length
   document.querySelectorAll('.mode').forEach((el, j) => el.classList.toggle('on', j === highlight))
 }
 function chooseMode(i: number) {
   highlight = i
   mode = modes[i]
-  comp = campaigns[mode] || undefined
+  desk = new Office()
+  comp = mode === 'Manager' ? career?.league : campaigns[mode] || undefined
   if (comp) {
     styles[mode] = comp.coop ? 'coop' : 'solo'
     roundPage = mode === 'League' ? -1 : comp.round
@@ -190,14 +243,15 @@ function squad(id: number) {
   const c = clubs[id]
   const names = ['Speed', 'Aim', 'Stamina', 'Passing', 'Fantasy']
   const team = match?.sides[match.teams.indexOf(id)]
+  const custom = mode === 'Manager' && match?.lineup && id === match.teams[0] ? match.lineup : undefined
   return `<div class="roster-head">${crest(id)}<div><span class="eyebrow">Squad · Ratings / 99</span><h2>${c.name}</h2></div></div>
   <table class="roster"><thead><tr><th>Player</th>${names.map((n, i) => `<th><span>${n}</span><abbr title="${n}">${['SPD', 'AIM', 'STA', 'PAS', 'FAN'][i]}</abbr></th>`).join('')}</tr></thead>
   <tbody>${c.players
     .map((name, i) => {
-      const stats = ratings(id, i)
+      const stats = custom?.starters[i].skills ?? ratings(id, i)
       const player = team?.[i]
       return `<tr class="${player && match?.controlled.includes(player) ? 'controlled' : ''}">
-      <th scope="row"><div><b>${numbers[i]}</b>${name}<small>${roles[i]}</small></div>
+      <th scope="row"><div><b>${custom?.starters[i].number ?? numbers[i]}</b>${custom?.starters[i].name ?? name}<small>${custom?.positions[i].group ?? roles[i]}</small></div>
       ${player ? `<meter min="0" max="1" value="${player.energy}" aria-label="${name} energy"></meter>` : ''}</th>
       ${attributes.map((k) => `<td><span class="${stats[k] >= 88 ? 'star' : stats[k] < 60 ? 'developing' : ''}">${stats[k]}</span></td>`).join('')}</tr>`
     })
@@ -230,21 +284,30 @@ function setup() {
     header() +
       `<main class="sheet"><div class="bar">${back()}<span class="pad-setup">${setupHint()}</span>${tips}</div>
     <h2>${mode}</h2>
-    ${!friendly && !coop() ? `<p>${mode === 'League' ? 'Eight clubs. Seven fixtures. Finish top on points.' : 'Win three matches to lift the cup. Ties go to penalties.'}</p>` : ''}
+    ${
+      mode === 'Manager'
+        ? `<p class="manager-intro">Build a squad and play league seasons. Trade before matches 1 and 4.</p>
+    ${invalidCareer ? '<p class="unsaved">Your previous career could not be loaded.</p>' : ''}`
+        : !friendly && !coop()
+          ? `<p>${mode === 'League' ? 'Eight clubs. Seven fixtures. Finish top on points.' : 'Win three matches to lift the cup. Ties go to penalties.'}</p>`
+          : ''
+    }
     ${playerChoice()}
     <div class="teams">${team(user, coop() ? 'P1 + P2 →' : local() ? 'Player 1 →' : 'Your club', 'user')}${friendly ? `<b>VS</b>${team(cpu, coop() ? 'Computer' : local() ? '← Player 2' : 'Opponent', 'cpu')}` : ''}</div>
     ${coop() ? '<p class="coop-guide">Both attack right. Release the stick or movement keys to pass to your partner.</p>' : ''}
     ${friendly || coop() ? `<div class="devices" aria-live="polite">${assignments()}</div>` : ''}
+    ${mode === 'Manager' ? `<label class="option budget-option">Starting budget<select aria-label="Starting budget" data-career="budget">${budgets.map((n) => `<option value="${n}" ${n === budget ? 'selected' : ''}>${n} credits</option>`).join('')}</select></label>` : ''}
     <div class="options">
       ${local() ? swapButton() : ''}
       ${styles[mode] !== 'versus' ? option('level', 'Difficulty', ['Casual', 'Pro', 'Elite']) : ''}
       ${option('duration', 'Match length', ['1 min', '2 min', '4 min'], [60, 120, 240])}
     </div>
-    ${primary('start', friendly ? 'Kick off' : mode === 'League' ? 'Start league' : 'Draw cup')}
+    ${primary('start', mode === 'Manager' ? 'Start career' : friendly ? 'Kick off' : mode === 'League' ? 'Start league' : 'Draw cup')}
   </main>`,
   )
   app.classList.toggle('local', local())
-  app.classList.toggle('friendly', friendly || coop())
+  app.classList.toggle('friendly', friendly || coop() || mode === 'Manager')
+  app.classList.toggle('manager-setup', mode === 'Manager')
   app.classList.toggle('coop', coop())
 }
 function swapButton() {
@@ -270,6 +333,13 @@ function fixtureList(c: Competition) {
 }
 function hub() {
   match = undefined
+  if (mode === 'Manager' && career) {
+    comp = career.league
+    user = comp.user
+    page('hub', header() + office(career, desk, playerChoice(), hubDevices(), savedCareer))
+    app.classList.add('manager-hub')
+    return
+  }
   const c = comp!,
     league = c.mode === 'League',
     g = c.rounds[c.round][0]
@@ -324,6 +394,7 @@ function controlsGuide() {
   const second = local() && keyboardSide() < 0
   return `<h2>Controls</h2><div class="device-status">${icon('controls')}${deviceSummary()}</div>
   <p>${coop() ? 'P1 in lime and P2 in cyan both attack right. Release movement to pass or cross to your partner. Use Switch to pick a free teammate.' : local() ? 'P1 in lime attacks right. P2 in cyan attacks left.' : 'You attack to the right. Control the player marked in lime.'} Aim passes with movement and shots with up or down.</p>
+  ${mode === 'Manager' ? '<p>Use LB and RB to browse club screens. Select two players to swap. An outfield player outside their natural position loses 7 points on each skill. Changing formation picks a new starting XI.</p>' : ''}
   <table class="bindings"><thead><tr><th>Action</th><th>Gamepad</th><th>${second ? 'P1 keys' : 'Keyboard'}</th>${second ? '<th>P2 keys</th>' : ''}</tr></thead>
   <tbody>${[
     ['Move', 'Stick / D-pad', second ? 'WASD' : 'WASD / ↑↓←→', '↑↓←→'],
@@ -426,13 +497,15 @@ function play() {
     user = comp.user
     cpu = comp.rounds[comp.round][0].b
   }
+  const managed = mode === 'Manager' ? career : undefined
   match = new Match(
     [user, cpu],
-    prefs.duration,
+    managed?.duration ?? prefs.duration,
     mode === 'Cup',
-    prefs.level,
+    managed?.level ?? prefs.level,
     (s, x) => audio.play(s, x),
     styles[mode],
+    managed ? lineup(managed) : undefined,
   )
   page(
     'match',
@@ -496,7 +569,7 @@ function playerTag(m: Match, p: Player, side: number) {
   const energy = Math.round(100 * p.energy)
   if (meter.getAttribute('aria-valuenow') !== String(energy)) {
     meter.style.width = energy + '%'
-    meter.style.background = energy < 25 ? '#ff7850' : energy < 50 ? '#ffce44' : 'var(--player, var(--lime))'
+    meter.style.background = energy < 25 ? '#ff7850' : energy < 50 ? '#ffce44' : 'var(--player, var(--sun))'
     meter.setAttribute('aria-valuenow', String(energy))
   }
   if (m.local) {
@@ -544,7 +617,10 @@ function draw(dt: number) {
     replayTime = -Infinity
     if (replay?.active) {
       $('.reel-label span').textContent = replay.cut.rate + '×'
-      $('.reel strong').textContent = [m.scorer, replay.move].filter(Boolean).join(' · ')
+      $('.reel strong').textContent =
+        replay.cut.name === 'Build-up' && replay.pass
+          ? m.all[replay.pass.index].name + ' → ' + m.scorer
+          : [m.scorer, replay.move].filter(Boolean).join(' · ')
       $('[data-act="angle"] span').textContent =
         replay.cut.name + '  ' + (replay.index + 1) + '/' + replay.cuts.length
     }
@@ -561,13 +637,19 @@ function draw(dt: number) {
   }
   if (replay?.active) {
     $('.reel-track i').style.transform = 'scaleX(' + replay.progress + ')'
+    const pass = replay.cut.name === 'Build-up' && replay.pass
+    const impact = pass ? pass.time : replay.contact
     if (
-      replayTime < replay.contact &&
-      replay.sourceTime >= replay.contact &&
-      replay.cut.from <= replay.contact &&
-      replay.sourceTime - replay.contact < 0.08
-    )
-      audio.source('strike', 0.48, 0.65, 0)
+      replayTime < impact &&
+      replay.sourceTime >= impact &&
+      replay.cut.from <= impact &&
+      replay.sourceTime - impact < 0.08
+    ) {
+      if (pass) {
+        audio.source('strike', 0.4, 0.94, 0)
+        audio.source('touch', 0.25, 0.67, 0)
+      } else audio.source('strike', 0.48, 0.65, 0)
+    }
     replayTime = replay.sourceTime
   }
   if (scene || replay?.active) return
@@ -626,8 +708,15 @@ function settle(m: Match) {
   const pens = m.taken[0] > 0
   if (comp) {
     const final = comp.mode === 'Cup' && comp.round === 2
-    advance(comp, m.score[0], m.score[1], pens ? m.pens : undefined)
-    save(mode, comp)
+    if (mode === 'Manager' && career) {
+      finishFixture(career, m.score[0], m.score[1])
+      desk = new Office()
+      desk.message = lastResult(career)
+      storeCareer()
+    } else {
+      advance(comp, m.score[0], m.score[1], pens ? m.pens : undefined)
+      save(mode, comp)
+    }
     roundPage = mode === 'League' ? -1 : comp.round
     if (comp.finished && (final || comp.champion === comp.user)) {
       m.victory(m.teams.indexOf(comp.champion!), comp.mode)
@@ -664,7 +753,7 @@ function result() {
   ]
     .map(([label, a, b]) => `<div class="stat"><b>${a}</b>${label}<b>${b}</b></div>`)
     .join('')}
-  ${primary(comp ? 'hub' : 'retry', comp ? 'View ' + mode : 'Rematch')}${m.local && !comp ? '<button class="secondary" data-act="teams">Change teams</button>' : ''}<button class="text" data-act="home">Main menu</button></main>`,
+  ${primary(comp ? 'hub' : 'retry', mode === 'Manager' ? 'Back to club' : comp ? 'View ' + mode : 'Rematch')}${m.local && !comp ? '<button class="secondary" data-act="teams">Change teams</button>' : ''}<button class="text" data-act="home">Main menu</button></main>`,
   )
   setTimeout(() => {
     if (screen === 'result' && match === m) audio.stop()
@@ -688,8 +777,130 @@ async function fullscreen() {
     $('[data-act="full"]')?.setAttribute('title', 'Fullscreen unavailable in this browser')
   }
 }
+let officeConfirmation: (() => void) | undefined
+function confirmOffice(title: string, detail: string, label: string, confirm: () => void, preview = '') {
+  previous = ''
+  panel = 'office'
+  officeConfirmation = confirm
+  dialog.classList.remove('controls', 'squad')
+  dialog.innerHTML =
+    btn('close', 'close', 'Close') +
+    (preview || `<h2>${title}</h2><p>${detail}</p>`) +
+    primary('confirm', label) +
+    '<button class="secondary" data-act="close">Cancel</button>'
+  dialog.showModal()
+  dialog.scrollTop = 0
+}
+function startCareer() {
+  career = newCareer(user, budget, coop(), prefs.level, prefs.duration)
+  desk = new Office()
+  storeCareer()
+  hub()
+}
+function lastResult(c: Career) {
+  const l = c.league,
+    game = l.rounds[l.finished ? 6 : l.round - 1][0]
+  const reward = game.x! > game.y! ? 3 : game.x === game.y ? 2 : 1
+  return `${clubs[l.user].code} ${game.x} – ${game.y} ${clubs[game.b].code} · +${reward} credits${!l.finished && l.round === 3 ? ' · Transfers are open again' : ''}`
+}
+function managerAction(cmd: string, arg: string) {
+  if (cmd === 'confirm' && panel === 'office') {
+    const confirm = officeConfirmation
+    officeConfirmation = undefined
+    closePanel()
+    confirm?.()
+    return true
+  }
+  const c = career
+  if (!c || screen !== 'hub') return false
+  const i = Number(arg)
+  const scroll = app.scrollTop,
+    listScroll = $('.scout-table')?.scrollTop
+  const reRender = (message = '', persist = true) => {
+    desk.message = message
+    if (persist) storeCareer()
+    hub()
+    if (cmd !== 'office' && cmd !== 'season' && cmd !== 'simulate') {
+      app.scrollTop = scroll
+      if (listScroll && $('.scout-table')) $('.scout-table').scrollTop = listScroll
+    }
+  }
+  switch (cmd) {
+    case 'office':
+      desk.tab = i
+      desk.selected = -1
+      reRender('', false)
+      break
+    case 'market':
+      desk.selling = !!i
+      reRender('', false)
+      break
+    case 'auto':
+      autoPick(c)
+      desk.selected = -1
+      reRender('Starting XI picked by position and rating.')
+      break
+    case 'slot':
+      if (desk.selected < 0 || desk.selected === i) {
+        desk.selected = desk.selected === i ? -1 : i
+        reRender('', false)
+      } else if (swapPlayers(c, desk.selected, i)) {
+        desk.selected = -1
+        reRender()
+      } else reRender('Goalkeepers can only swap with another goalkeeper.', false)
+      break
+    case 'offer':
+    case 'sell': {
+      const buy = cmd === 'offer'
+      const p = (buy ? c.market : c.squad).find((a) => a.id === i)
+      if (!p || blocked(c, buy, i)) break
+      confirmOffice(
+        '',
+        '',
+        buy ? 'Confirm signing' : 'Confirm sale',
+        () => {
+          if (!trade(c, buy, i)) return
+          desk.selected = -1
+          reRender(
+            (buy ? 'Signed ' : 'Sold ') + p.name + ' · ' + (buy ? '−' + fee(p) : '+' + sale(p)) + ' credits',
+          )
+        },
+        dealReview(c, p, buy),
+      )
+      break
+    }
+    case 'simulate':
+      if (!c.league.finished)
+        confirmOffice(
+          'Simulate match?',
+          'The team ratings and difficulty will decide the odds. The result is final.' +
+            (trading(c) ? ' This closes the transfer window.' : ''),
+          'Simulate',
+          () => {
+            simulateFixture(c)
+            desk.selected = -1
+            reRender(lastResult(c))
+          },
+        )
+      break
+    case 'season':
+      if (c.league.finished) {
+        nextSeason(c)
+        desk = new Office()
+        reRender('Season ' + c.season + ' · The board added 20 credits.')
+      }
+      break
+    case 'reset':
+      setup()
+      break
+    default:
+      return false
+  }
+  return true
+}
 function act(a: string) {
   const [cmd, arg] = a.split('-')
+  if (mode === 'Manager' && managerAction(cmd, arg)) return
   switch (cmd) {
     case 'home':
       home()
@@ -701,7 +912,8 @@ function act(a: string) {
       styles[mode] = arg === 'coop' ? 'coop' : arg === '2' && mode === 'Friendly' ? 'versus' : 'solo'
       if (screen === 'hub' && comp) {
         comp.coop = coop()
-        save(mode, comp)
+        if (mode === 'Manager') storeCareer()
+        else save(mode, comp)
         hub()
       } else setup()
       break
@@ -751,7 +963,16 @@ function act(a: string) {
       break
     }
     case 'start':
-      if (mode === 'Friendly') play()
+      if (mode === 'Manager') {
+        if (career || invalidCareer)
+          confirmOffice(
+            'Replace career?',
+            'Starting over replaces your saved Manager club, squad, credits and all seasons.',
+            'Replace career',
+            startCareer,
+          )
+        else startCareer()
+      } else if (mode === 'Friendly') play()
       else {
         comp = generate(mode, user)
         comp.coop = coop()
@@ -852,8 +1073,25 @@ document.addEventListener('click', (e) => {
   if (!paused) audio.unlock()
 })
 document.addEventListener('input', (e) => {
-  const el = e.target as HTMLInputElement,
-    key = el.dataset.pref as 'camera' | 'duration' | 'level' | 'effects' | 'crowd' | 'music'
+  const el = e.target as HTMLInputElement
+  if (el.dataset.career === 'budget') {
+    budget = Number(el.value)
+    return
+  }
+  if (mode === 'Manager' && career && screen === 'hub' && el.dataset.career) {
+    if (el.dataset.career === 'formation') {
+      autoPick(career, el.value as Shape)
+      desk.selected = -1
+      storeCareer()
+    } else if (el.dataset.career === 'filter') desk.filter = el.value
+    desk.message = ''
+    hub()
+    document
+      .querySelector<HTMLElement>('[data-career="' + el.dataset.career + '"]')
+      ?.focus({ preventScroll: true })
+    return
+  }
+  const key = el.dataset.pref as 'camera' | 'duration' | 'level' | 'effects' | 'crowd' | 'music'
   if (!key) return
   prefs[key] = +el.value
   if (el.type === 'range') {
@@ -1100,6 +1338,7 @@ function state() {
     paused,
     local: local(),
     style: styles[mode],
+    career: mode === 'Manager' ? career : undefined,
     penaltyPlayer: m?.phase === 'penalty' ? m.penSlot + 1 : undefined,
     devices: [deviceName(0), ...(local() ? [deviceName(1)] : [])],
     controlled: m?.controlled.map((p) => ({
@@ -1125,6 +1364,7 @@ function state() {
           rate: m.replay.cut.rate,
           sourceTime: m.replay.sourceTime,
           contact: m.replay.contact,
+          pass: m.replay.pass?.time,
           progress: m.replay.progress,
           move: m.replay.move,
           ball: view?.ball.position.toArray(),

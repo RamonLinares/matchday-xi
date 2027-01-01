@@ -328,7 +328,7 @@ export class Figure {
     }
   }
   dress(p: Player, id: number) {
-    const n = p.side * 11 + p.i
+    const n = p.appearance ?? p.side * 11 + p.i
     const { hair, skin, boot, style } = kit(n)
     this.offset = 0.53 * n
     this.complexion = skin

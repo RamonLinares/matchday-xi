@@ -109,6 +109,84 @@ test('Goals at both ends replay automatically without changing the live game or 
   }
 })
 
+test('Build-up uses the final pass within three live seconds, including a controlled first touch', () => {
+  for (const delay of [0.7, 3, 3 + dt]) {
+    const { m, p, q } = setup(26, -4)
+    m.all.forEach((v) => (v.stun = 20))
+    // Wrap the recorder and keep the receiver stationary until the pass.
+    advance(m, 6.5)
+    const release = m.time
+    q.stun = 0
+    m.pass(p, 1, 0)
+    expect(m.receiver).toBe(q)
+    advance(m, delay)
+    expect(m.owner).toBe(q)
+    m.kick(q, { x: 47, z: 1 }, 29, 3, true)
+    advance(m, 0.6)
+    expect(m.phase).toBe('goal')
+    const r = m.replay!
+    if (delay > 3) {
+      expect(r.pass).toBeUndefined()
+      expect(r.cuts[0].name).toBe('Chase cam')
+      continue
+    }
+    expect(r.pass).toMatchObject({ time: release, index: p.i })
+    expect(r.cuts.map((c) => c.name)).toEqual(['Build-up', 'Chase cam', 'Goal line'])
+    const frozen = [m.elapsed, m.clock, m.shots[0], m.passes[0], m.score[0]]
+    advance(m, 5.1)
+    expect(r.cut.name).toBe('Build-up')
+    expect(r.sourceTime).toBeLessThan(release)
+    expect(Math.abs(r.sample().ball.x - p.x)).toBeLessThan(1)
+    advance(m, (r.contact - r.sourceTime) / r.cut.rate + dt)
+    expect(r.cut.name).toBe('Chase cam')
+    expect(r.contact - r.cut.from).toBeCloseTo(0.18)
+    expect([m.elapsed, m.clock, m.shots[0], m.passes[0], m.score[0]]).toEqual(frozen)
+  }
+})
+
+test('A quick long ball qualifies and a one-touch layoff replaces the earlier pass', () => {
+  for (const layoff of [false, true]) {
+    const { m, p, q } = setup(-8, -8)
+    const striker = m.sides[0][10]
+    m.all.forEach((v) => (v.stun = 10))
+    Object.assign(q, { x: 30, z: 0 })
+    Object.assign(striker, { x: 35, z: 1 })
+    advance(m, 0.4)
+    const release = m.time
+    m.kick(p, q, 30, 6, false)
+    advance(m, 1.3)
+    const redirect = m.time
+    if (layoff) {
+      m.kick(q, striker, 16, 0.6, false)
+      advance(m, 0.3)
+    }
+    m.kick(layoff ? striker : q, { x: 47, z: 1 }, 29, 3, true)
+    advance(m, 0.75)
+    expect(m.replay?.pass).toMatchObject(
+      layoff ? { time: redirect, index: q.i } : { time: release, index: p.i },
+    )
+  }
+})
+
+test('Only a teammate delivery can lead a goal replay, never an interception or rebound', () => {
+  for (const event of ['pass', 'intercepted', 'rebound', 'restart']) {
+    const { m, p, q } = setup(-34, 8, 1)
+    advance(m, 0.35)
+    m.kick(p, q, 20, 1, event === 'rebound')
+    advance(m, 0.1)
+    if (event === 'intercepted') m.give(m.sides[0][3])
+    if (event === 'restart') {
+      m.restart(1, 'Goal kick', -35, 0)
+      m.phase = 'playing'
+    }
+    m.give(q)
+    advance(m, 0.1)
+    m.kick(q, { x: -47, z: 1 }, 29, 3, true)
+    m.goal(1)
+    expect(m.replay!.pass?.index).toBe(event === 'pass' ? 11 + p.i : undefined)
+  }
+})
+
 test('Touch Fantasy, queued finish, pause, replay angles, restart and skip work offline', async ({
   browser,
 }) => {
@@ -162,9 +240,19 @@ test('Touch Fantasy, queued finish, pause, replay angles, restart and skip work 
   await step(50)
   await page.screenshot({ path: 'artifacts/replay-start.png' })
   await tap('replay')
+  const setup = (await snap()).replay
+  expect(setup).toMatchObject({ angle: 'Build-up', rate: 0.8, count: 4, move: 'Scorpion' })
+  expect(setup.sourceTime).toBeLessThan(setup.pass)
+  await expect(page.locator('.reel strong')).toHaveText('Boyd → Silva')
+  await step(480)
+  const cross = (await snap()).replay
+  expect(cross.sourceTime).toBeGreaterThan(cross.pass)
+  expect(cross.ball[2]).toBeLessThan(setup.ball[2])
+  await page.screenshot({ path: 'artifacts/replay-pass-phone.png' })
+  await step(((cross.contact - cross.sourceTime) / cross.rate) * 1000 + 10)
   await step(1450)
   const first = await snap()
-  expect(first.replay).toMatchObject({ angle: 'Skill cam', rate: 0.2, count: 3, move: 'Scorpion' })
+  expect(first.replay).toMatchObject({ angle: 'Skill cam', rate: 0.2, count: 4, move: 'Scorpion' })
   expect(first.replay.sourceTime).toBeCloseTo(first.replay.contact, 2)
   await page.screenshot({ path: 'artifacts/replay-phone.png' })
   await page.keyboard.press('p')
@@ -187,7 +275,7 @@ test('Touch Fantasy, queued finish, pause, replay angles, restart and skip work 
   await page.screenshot({ path: 'artifacts/replay-landscape.png' })
   await page.keyboard.press('r')
   await step(50)
-  expect((await snap()).replay.angle).toBe('Skill cam')
+  expect((await snap()).replay.angle).toBe('Build-up')
   await tap('skip')
   await step(100)
   const back = await snap()
@@ -218,6 +306,8 @@ test('Touch Fantasy, queued finish, pause, replay angles, restart and skip work 
   expect((await snap()).score).toEqual([2, 0])
   await tap('replay')
   await page.setViewportSize({ width: 390, height: 844 })
+  expect((await snap()).replay.angle).toBe('Build-up')
+  await tap('angle')
   await step(1450)
   expect((await snap()).replay).toMatchObject({ move: 'Bicycle kick', angle: 'Skill cam', rate: 0.2 })
   await page.screenshot({ path: 'artifacts/bicycle-phone.png' })

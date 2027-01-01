@@ -150,11 +150,11 @@ function ads() {
     ]
     for (let i = 0; i < 8; i++) {
       const x = i * 512
-      c.fillStyle = ['#0c1933', '#c1ff34', '#204bdc', '#fff'][i % 4]
+      c.fillStyle = ['#004658', '#ffda46', '#ff7045', '#fff8df'][i % 4]
       c.fillRect(x, 0, 512, 128)
       c.textAlign = 'center'
       c.textBaseline = 'middle'
-      c.fillStyle = ['#f5faff', '#132440', '#e9efff', '#0f2564'][i % 4]
+      c.fillStyle = ['#fff8df', '#00394c', '#002c39', '#004658'][i % 4]
       c.font = 'italic 900 60px Arial'
       c.fillText(titles[i], x + 256, 67, 446)
     }

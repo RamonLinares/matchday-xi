@@ -1,4 +1,5 @@
 import { clubs, numbers } from './clubs.js'
+import type { Footballer, Lineup } from './career.js'
 import { ratings, technique, type Skills, type SkillMove } from './skills.js'
 import { Recorder, type Replay } from './replay.js'
 import { leadPass, bounce, drag, launchOffset } from './passing.js'
@@ -51,14 +52,17 @@ export class Player {
   }
   name: string
   number: number
+  appearance: number
   constructor(
     public side: number,
     public i: number,
     id: number,
+    profile?: Footballer,
   ) {
-    this.name = clubs[id].players[i]
-    this.number = numbers[i]
-    this.skills = ratings(id, i)
+    this.name = profile?.name ?? clubs[id].players[i]
+    this.number = profile?.number ?? numbers[i]
+    this.skills = profile?.skills ?? ratings(id, i)
+    this.appearance = profile?.id ?? side * 11 + i
   }
 }
 export type Phase =
@@ -129,8 +133,11 @@ export class Match {
     public level: number,
     public sound: (s: Sound, x?: number) => void,
     public readonly style: PlayStyle = 'solo',
+    public readonly lineup?: Lineup,
   ) {
-    this.sides = teams.map((id, s) => formations.map((_, i) => new Player(s, i, id)))
+    this.sides = teams.map((id, s) =>
+      formations.map((_, i) => new Player(s, i, id, s === 0 ? lineup?.starters[i] : undefined)),
+    )
     this.all = this.sides.flat()
     this.controlled = [this.all[10]]
     this.last = this.selected
@@ -167,10 +174,12 @@ export class Match {
     this.celebration = undefined
     this.highlight = undefined
     for (const p of this.all) {
-      const [x, z] = formations[p.i]
+      const position = p.side === 0 ? this.lineup?.positions[p.i] : undefined
+      const x = position?.x ?? formations[p.i][0]
+      const z = position?.z ?? formations[p.i][1]
       Object.assign(p, {
         x: sign(p.side) * (p.i === 10 ? (p.side === s ? -0.62 : -9.8) : x),
-        z,
+        z: p.i === 10 && p.side === s ? 0 : z,
         angle: (sign(p.side) * Math.PI) / 2,
         vx: 0,
         vz: 0,
@@ -200,7 +209,7 @@ export class Match {
     this.ball.x = this.ball.z = 0
   }
   give(p: Player) {
-    this.recorder.strike = undefined
+    this.recorder.receive(p)
     this.last = this.owner = p
     this.clearPass()
     this.shot = false
@@ -250,7 +259,7 @@ export class Match {
     height = 0.22,
     offset = launchOffset,
   ) {
-    this.recorder.strike = { time: this.time, index: p.side * 11 + p.i, move: null }
+    this.recorder.kick(p, this.time, shot)
     const len = Math.max(0.1, dist(p, target)),
       dx = (target.x - p.x) / len,
       dz = (target.z - p.z) / len
@@ -602,14 +611,18 @@ export class Match {
       z = b.z + (p === cover ? Math.sign(p.z - b.z) * 2 : 0)
       v = (p === cover ? 5.7 : 6.62) + skill * 0.51
     } else {
-      const [bx, bz] = formations[p.i]
+      const position = p.side === 0 ? this.lineup?.positions[p.i] : undefined
+      const bx = position?.x ?? formations[p.i][0]
+      const bz = position?.z ?? formations[p.i][1]
+      const forward = position ? position.group === 'FWD' : p.i >= 8
+      const defender = position ? position.group === 'DEF' : p.i <= 4
       const bxBall = b.x * dir
       const base = has ? bx + 16 + bxBall * 0.69 : bx + 3 + bxBall * 0.58
       x = dir * clamp(base, -H + 4, H - 4)
-      if (has && p.i >= 8) x = dir * clamp(Math.max(base, bxBall + 7), -H + 5, H - 3)
+      if (has && forward) x = dir * clamp(Math.max(base, bxBall + 7), -H + 5, H - 3)
       z = bz * (1 - Math.max(0, Math.abs(b.x) - 21) * 0.016) + b.z * 0.26
-      if (has && p.i >= 8) z += Math.sin(this.time * 1.06 + p.i) * 3
-      if (!has && p.i <= 4) x = dir * Math.min(x * dir, Math.max(-H + 3, bxBall - 3))
+      if (has && forward) z += Math.sin(this.time * 1.06 + p.i) * 3
+      if (!has && defender) x = dir * Math.min(x * dir, Math.max(-H + 3, bxBall - 3))
       z = clamp(z, -W + 3, W - 3)
     }
     this.move(p, x - p.x, z - p.z, Math.min(v, dist(p, { x, z }) * 3.6), dt)
@@ -647,7 +660,7 @@ export class Match {
     const hero = ownGoal ? this.nearest(s, this.ball) : this.last
     this.celebration = {
       kind: celebrations[(this.goals.length - 1) % celebrations.length],
-      players: this.lineup(hero),
+      players: this.celebrants(hero),
       club: this.teams[s],
       headline: ownGoal ? clubs[this.teams[s]].name : hero.name,
       detail: ownGoal ? this.last.name + ' · Own goal' : clubs[this.teams[s]].name,
@@ -656,7 +669,7 @@ export class Match {
     }
     this.label = 'Goal · ' + minute + '′'
   }
-  private lineup(leader: Player) {
+  private celebrants(leader: Player) {
     return [
       leader,
       ...this.sides[leader.side]
@@ -674,7 +687,7 @@ export class Match {
     this.label = title ? 'Champions' : 'Penalties'
     this.celebration = {
       kind: title ? 'trophy' : 'shootout',
-      players: this.lineup(hero),
+      players: this.celebrants(hero),
       club: this.teams[side],
       headline: clubs[this.teams[side]].name,
       detail: title
@@ -740,7 +753,7 @@ export class Match {
       const finish = p === this.receiver && this.firstTime !== null && !keeper
       const radius = keeper
         ? this.shot
-          ? 1.39
+          ? 1.39 + (this.lineup && !p.side ? (p.skills.stamina + p.skills.speed - 140) * 0.004 : 0)
           : 1.55
         : this.shot
           ? 0.61
@@ -994,7 +1007,7 @@ export class Match {
     this.penAim = this.penSide ? other : dir
     this.penKeep = this.penSide ? dir : other
     this.phase = 'penaltyFlight'
-    this.recorder.strike = { time: this.time, index: this.last.side * 11 + this.last.i, move: null }
+    this.recorder.kick(this.last, this.time, true)
     this.countdown = 1.75
     this.last.kick = 0.3
     this.sound('strike')

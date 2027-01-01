@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { pathToFileURL } from 'node:url'
 import { Match, H, type Input } from '../src/match'
 import { advance, generate, standings } from '../src/clubs'
 const still: Input = { x: 0, z: 0, run: false, actions: new Set() }
@@ -127,6 +128,56 @@ test('Campaigns, reload and complete the league', async ({ page }) => {
   await shot('cup-round')
   expect(errors).toEqual([])
 })
+test('Offline cover and resumed club fit the Sol menu in both orientations', async ({ page }) => {
+  await page.addInitScript(
+    (league) => localStorage.setItem('mx-League', league),
+    JSON.stringify(generate('League', 7)),
+  )
+  await page.goto(pathToFileURL('Matchday-XI.html').href + '?qa')
+  await expect(page.locator('[data-act="mode-1"] small')).toHaveText('Resume · Easton Rovers')
+  // The standalone file embeds the cover in a CSS URL. A colour alone can hide a missing image.
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    const url = getComputedStyle(document.body, '::before').backgroundImage
+    const cover = new Image()
+    cover.src = url.slice(5, -2)
+    await cover.decode()
+  })
+  for (const [width, height] of [
+    [1440, 810],
+    [720, 720],
+    [390, 844],
+    [568, 320],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const fits = await page.evaluate(() => {
+      const buttons = Array.from(document.querySelectorAll('.mode'))
+      const top = document.querySelector('header')!.getBoundingClientRect().bottom
+      const bottom = document.querySelector('footer')!.getBoundingClientRect().top
+      return (
+        buttons.length === 4 &&
+        buttons.every((button) => {
+          const box = button.getBoundingClientRect()
+          return (
+            box.top >= top &&
+            box.bottom <= bottom &&
+            box.left >= 0 &&
+            box.right <= innerWidth &&
+            Array.from(button.querySelectorAll('.pict,strong,small')).every((el) => {
+              const child = el.getBoundingClientRect()
+              return (
+                child.top >= box.top && child.bottom <= box.bottom && el.scrollWidth <= el.clientWidth + 1
+              )
+            })
+          )
+        })
+      )
+    })
+    expect(fits, `Menu at ${width} × ${height}`).toBe(true)
+  }
+})
+
 test('Title music, older saves, volume, mute and kickoff', async ({ page }) => {
   const { click, state, shot } = ui(page)
   // Seed the older save before the first menu reads the preferences.

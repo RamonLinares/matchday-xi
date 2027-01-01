@@ -183,6 +183,7 @@ export class View {
     new T.MeshBasicMaterial({ color: '#40efff', transparent: true, opacity: 0.98 }),
   )
   private framingPoint = new T.Vector3()
+  private passFocus = new T.Vector3()
   private pullback = 0
   private readonly baseFar = this.cam.far
   private readonly haze: number
@@ -281,14 +282,12 @@ export class View {
       this.cam.position.set(x * shift, height * scale, range * scale + z * (mode === 3 ? 1 : 0.9))
       this.cam.lookAt(x, 0.5, z)
       this.cam.fov = fov + (portrait ? 14 : Math.max(0, 1.44 - a) * 14)
-      if (away) this.frameBoth(m, dt, snap)
+      if (away) this.frameBoth(dt, snap)
     }
     this.cam.updateProjectionMatrix()
     this.gl.render(this.scene, this.cam)
   }
-  private frameBoth(m: Match, dt: number, snap: boolean) {
-    // Fit both markers and the ball in the active broadcast lens. Ease back in
-    // when the players close the gap so that switching defender stays readable.
+  private fitDistance(a: T.Vector3, b: T.Vector3) {
     const cam = this.cam
     cam.updateMatrixWorld()
     const slope = Math.tan((cam.fov * Math.PI) / 360)
@@ -301,18 +300,28 @@ export class View {
         q.z + Math.abs(q.y) / (0.73 * slope),
       )
     }
-    for (const p of m.controlled) {
-      fit(p.x, 0, p.z)
-      fit(p.x, 2.9, p.z)
-    }
-    fit(m.ball.x, m.ball.h, m.ball.z)
-    this.pullback =
-      snap || distance > this.pullback ? distance : distance + (this.pullback - distance) * Math.exp(-dt * 3)
-    cam.translateZ(this.pullback)
+    fit(a.x, 0, a.z)
+    fit(a.x, 2.9, a.z)
+    fit(b.x, 0, b.z)
+    fit(b.x, 2.9, b.z)
+    const ball = this.ball.position
+    fit(ball.x, ball.y, ball.z)
+    return distance
+  }
+  private moveBack(distance: number) {
+    const cam = this.cam
+    cam.translateZ(distance)
     // On a portrait screen two distant players can push the camera back beyond
     // the stadium's normal clipping distance. Keep the pitch clear at that range.
-    cam.far += this.pullback
-    if (this.scene.fog instanceof T.FogExp2) this.scene.fog.density *= 80 / (80 + this.pullback)
+    cam.far += distance
+    if (this.scene.fog instanceof T.FogExp2) this.scene.fog.density *= 80 / (80 + distance)
+  }
+  private frameBoth(dt: number, snap: boolean) {
+    // Ease back in when the players close the gap so switching defender stays readable.
+    const distance = this.fitDistance(this.marker.position, this.awayMarker.position)
+    this.pullback =
+      snap || distance > this.pullback ? distance : distance + (this.pullback - distance) * Math.exp(-dt * 3)
+    this.moveBack(this.pullback)
   }
   private replayCamera(r: Replay, vx: number, vz: number) {
     const cam = this.cam,
@@ -347,6 +356,20 @@ export class View {
     const lead = T.MathUtils.smoothstep(dt, -0.06, 0.4)
     const p = r.progress
     switch (r.cut.name) {
+      case 'Build-up': {
+        // Hold both players for the release, then pan with the ball into the finish.
+        // Use the recorded poses, so restarting a replay always gives the same framing.
+        const passer = this.figures.actors[r.pass!.index].root.position
+        const follow = T.MathUtils.smoothstep(r.sourceTime - r.pass!.time, 0, 0.65)
+        const focus = this.passFocus.lerpVectors(passer, b, follow)
+        const cx = (focus.x + hero.x) / 2
+        const cz = (focus.z + hero.z) / 2
+        cam.position.set(cx - dir * 6, 11, cz + 12)
+        cam.lookAt(cx, 1.05, cz)
+        cam.fov = portrait ? 54 : 41
+        this.moveBack(this.fitDistance(focus, hero))
+        break
+      }
       case 'Skill cam': {
         const a = heading + r.skillAngle + Math.sign(r.skillAngle) * 0.63 * (p - 0.5),
           radius = portrait ? Math.max(5.5, 3.5 / cam.aspect) : 4.75
